@@ -3,10 +3,7 @@
 
 
 - implement read write restriction
-1. use for copy as well
-2. lock it after relevant operations
-3. unlock it after relevant operations
-4. put lock =0 in initialization
+
 5. implement for asynch. as well
 
 

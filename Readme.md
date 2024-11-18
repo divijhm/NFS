@@ -50,3 +50,7 @@ Adding Nodes: When a node is added to the cache, it is placed at the head of the
 Accessing Nodes: When a node is accessed, it is moved to the head of the list to mark it as recently used. This ensures that the most recently accessed nodes are always at the head of the list.
 Eviction: When the cache exceeds its capacity, the least recently used node (tail) is removed to make space for new nodes.
 This LRU cache implementation ensures efficient access and management of recently used nodes, improving the performance of the naming server by reducing the need to repeatedly search for nodes in the storage servers.
+
+## Assumptions
+
+- To handle the case where the same path exists in two storage servers, the NFS uses the storage server that was most recently connected

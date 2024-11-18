@@ -1,4 +1,9 @@
 #include "header.h"
+#include "lru_cache.h"
+
+
+LRUCache* cache;
+
 
 void logEvent(const char *level, const char *ip, int port, const char *message)
 {
@@ -57,7 +62,6 @@ void addStorageServer(StorageServerTable *table, StorageServer *server)
     pthread_mutex_lock(&table->locks[index]);
     server->next = table->table[index];
     table->table[index] = server;
-    table->count++;
     pthread_mutex_unlock(&table->locks[index]);
 }
 
@@ -84,21 +88,40 @@ StorageServer *findStorageServer(StorageServerTable *table, const char *ip, int 
 // Find storage server containing a specific path
 StorageServer *findStorageServerByPath(StorageServerTable *table, const char *path)
 {
-    // No need for path copy and tokenization since searchPath handles that
+    Node *cachedNode = getLRUCache(cache, path);
+    if (cachedNode != NULL)
+    {
+        // Return the server associated with the cached node
+        for (int i = 0; i < TABLE_SIZE; i++)
+        {
+            pthread_mutex_lock(&table->locks[i]);
+            StorageServer *server = table->table[i];
+            while (server)
+            {
+                if (server->root == cachedNode)
+                {
+                    pthread_mutex_unlock(&table->locks[i]);
+                    return server;
+                }
+                server = server->next;
+            }
+            pthread_mutex_unlock(&table->locks[i]);
+        }
+    }
+
+    // If not found in cache, search in the storage servers
     for (int i = 0; i < TABLE_SIZE; i++)
     {
         pthread_mutex_lock(&table->locks[i]);
         StorageServer *server = table->table[i];
-
         while (server)
         {
             if (server->active && server->root)
             {
-                // Use searchPath to check if this server has the path
                 Node *found_node = searchPath(server->root, path);
                 if (found_node != NULL)
                 {
-                    // We found the path in this server
+                    putLRUCache(cache, path, found_node); // Cache the found node
                     pthread_mutex_unlock(&table->locks[i]);
                     return server;
                 }
@@ -115,6 +138,10 @@ StorageServer *findStorageServerByPath(StorageServerTable *table, const char *pa
 StorageServer *handleNewStorageServer(int socket, StorageServerTable *table)
 {
     StorageServer *server = malloc(sizeof(StorageServer));
+    server->ss_backup_1 = NULL;
+    server->ss_backup_2 = NULL;
+    table->count++;
+    server->id = table->count;
     server->socket = socket;
     server->active = true;
     pthread_mutex_init(&server->lock, NULL);
@@ -404,7 +431,7 @@ void *clientHandler(void *arg)
                 }
                 // }
             }
-            else if (sscanf(buffer, "DELETE %s", path) == 1)
+                        else if (sscanf(buffer, "DELETE %s", path) == 1)
             {
                 StorageServer *server = findStorageServerByPath(table, path);
                 if (!server)
@@ -429,6 +456,8 @@ void *clientHandler(void *arg)
                         {
                             Node *nodeToDelete = searchPath(server->root, path);
                             deleteNode(nodeToDelete);
+                            // Remove from cache
+                            putLRUCache(cache, path, NULL);
                         }
                         send(client_socket, respond, strlen(respond), 0);
                     }
@@ -457,7 +486,6 @@ void *clientHandler(void *arg)
                     send(client_socket, error, strlen(error), 0);
                     continue;
                 }
-                // printf("bansal maa ka loda\n");
                 StorageServer *dest_server = findStorageServerByPath(table, dest_path);
                 if (!dest_server)
                 {
@@ -685,6 +713,11 @@ void *storageServerAcceptor(void *arg)
             printf("Root directory: %s\n", server->root->name);
         }
         printf("Total storage servers connected: %d\n", server_table->count);
+
+        if(server_table->count >= 3)
+        {
+            backup_data(server_table);
+        }
     }
 
     return NULL;
@@ -692,9 +725,13 @@ void *storageServerAcceptor(void *arg)
 
 pthread_t ackListenerThread;    
 
+
+
 int main()
 {
+
     StorageServerTable *server_table = createStorageServerTable();
+    cache = createLRUCache(5);
     int storage_server_fd, naming_server_fd;
     struct sockaddr_in storage_addr, naming_addr;
     int opt = 1;
@@ -815,6 +852,7 @@ int main()
 
     // Cleanup
     // freeNode(storage_info.root);
+    freeLRUCache(cache);
     close(storage_server_fd);
     close(naming_server_fd);
     return 0;

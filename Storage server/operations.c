@@ -173,6 +173,12 @@ int copyNode(Node *sourceNode, Node *destDir, const char *newName)
         return -1;
     }
 
+    if(sourceNode->lock_type == 2) // Check if the file is being read from
+    {
+        printf("File is being written on, cannot copy");
+        return 0; 
+    }
+
     // Create destination path
     char destPath[PATH_MAX];
     snprintf(destPath, PATH_MAX, "%s/%s",
