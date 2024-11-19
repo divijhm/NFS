@@ -210,6 +210,7 @@ void *namingServerHandler(void *arg)
 
 void *periodicFlush(void *arg)
 {
+    char* ip=(char*)arg;
     printf("you");
     while (1)
     {
@@ -223,7 +224,7 @@ void *periodicFlush(void *arg)
             pthread_cond_wait(&queueCondition, &queueMutex); // Wait for a signal if the queue is empty
         }
 
-        flushAsyncWrites();                // Call to periodically flush the queue
+        flushAsyncWrites(ip);                // Call to periodically flush the queue
         pthread_mutex_unlock(&queueMutex); // Unlock the mutex after flushing
 
         sleep(1); // Sleep for 1 second before the next flush cycle
@@ -339,7 +340,7 @@ int main(int argc, char *argv[])
         perror("Listen failed");
         exit(EXIT_FAILURE);
     }
-    if (pthread_create(&flushThread, NULL, periodicFlush, NULL) != 0)
+    if (pthread_create(&flushThread, NULL, periodicFlush,ip_address) != 0)
     {
         perror("Failed to create flush thread");
         return 1;

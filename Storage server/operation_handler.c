@@ -98,7 +98,7 @@ int min(int a, int b)
     return b;
 }
 
-void sendAckToNamingServer(const char *status, const char *message, int clientId, const char *fileName, const char *clientIP, int clientPort)
+void sendAckToNamingServer(const char *status, const char *message, int clientId, const char *fileName, const char *clientIP, int clientPort,char *ip)
 {
     int ack_socket;
     struct sockaddr_in naming_server_addr;
@@ -118,7 +118,7 @@ void sendAckToNamingServer(const char *status, const char *message, int clientId
     naming_server_addr.sin_port = htons(naming_server_port);
 
     // Convert IP address to binary form
-    if (inet_pton(AF_INET, "127.0.0.1", &naming_server_addr.sin_addr) <= 0)
+    if (inet_pton(AF_INET,ip, &naming_server_addr.sin_addr) <= 0)
     {
         perror("Invalid address or address not supported");
         close(ack_socket);
@@ -154,8 +154,9 @@ void sendAckToNamingServer(const char *status, const char *message, int clientId
     close(ack_socket);
 }
 
-void *flushAsyncWrites()
+void *flushAsyncWrites(char *ip)
 {
+
     printf("is the function even called\n");
     while (1)
     {
@@ -174,7 +175,7 @@ void *flushAsyncWrites()
             asyncWriteQueue = asyncWriteQueue->next;
 
             pthread_mutex_unlock(&queueMutex);
-            sendAckToNamingServer("Start", "Write operation started for file", task->clientId, task->targetNode->name, task->clientIP, task->clientPort);
+            sendAckToNamingServer("Start", "Write operation started for file", task->clientId, task->targetNode->name, task->clientIP, task->clientPort,ip);
 
             // Simulate writing to persistent storage
             FILE *file = fopen(task->targetNode->dataLocation, "a");
@@ -183,7 +184,7 @@ void *flushAsyncWrites()
                 fwrite(task->data, 1, task->size, file);
                 fclose(file);
                 printf("Async write completed for file: %s\n", task->targetNode->name);
-                sendAckToNamingServer("End", "Write operation completed successfully for file", task->clientId, task->targetNode->name, task->clientIP, task->clientPort);
+                sendAckToNamingServer("End", "Write operation completed successfully for file", task->clientId, task->targetNode->name, task->clientIP, task->clientPort,ip);
             }
             else
             {
