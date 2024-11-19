@@ -12,8 +12,6 @@
 #include <pthread.h>
 
 #define MAX_BUFFER_SIZE 100001
-#define SERVER_PORT 8080
-#define SERVER_IP "127.0.0.1" // Change this to your server's IP
 #define ACK_RECEIVE_PORT 9091 // Dedicated port for receiving ACKs
 int ack_socket;               // Declare globally to be accessed by both functions
 struct sockaddr_in ack_addr;
@@ -435,15 +433,28 @@ struct ServerInfo connect_naming_server(int sock, char *command)
     printf("%d %s", server.port, server.ip);
     return server;
 }
-int main()
+int main(int argc, char *argv[])
 {
-    int naming_sock = connectToServer(SERVER_IP, 8081);
+    if (argc != 3)
+    {
+        fprintf(stderr, "Usage: %s <IP Address> <Port>\n", argv[0]);
+        exit(EXIT_FAILURE);
+    }
+
+    // Parse IP address and port from command-line arguments
+    const char *ip_address = argv[1];
+    int port = atoi(argv[2]);
+    if (port <= 0 || port > 65535)
+    {
+        fprintf(stderr, "Invalid port number. Please enter a value between 1 and 65535.\n");
+        exit(EXIT_FAILURE);
+    }
+    int naming_sock = connectToServer(ip_address, port);
     if (naming_sock < 0)
     {
         return 1;
     }
-
-    printf("Connected to server at %s:%d\n", SERVER_IP, 8081);
+    printf("Connected to server at %s:%d\n", ip_address, port);
     displayHelp();
 
     initializeAckSocket();
@@ -603,4 +614,3 @@ int main()
     printf("Connection closed.\n");
     return 0;
 }
-

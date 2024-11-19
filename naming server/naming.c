@@ -937,7 +937,7 @@ int main()
 
     storage_addr.sin_family = AF_INET;
     storage_addr.sin_addr.s_addr = INADDR_ANY;
-    storage_addr.sin_port = htons(STORAGE_PORT);
+    storage_addr.sin_port = 0;
 
     if (bind(storage_server_fd, (struct sockaddr *)&storage_addr,
              sizeof(storage_addr)) < 0)
@@ -997,8 +997,8 @@ int main()
     // Detach the thread to allow independent execution
     pthread_detach(ackListenerThread);
 
-    printf("Storage server acceptor started on port %d\n", STORAGE_PORT);
-    log_message(NULL, 0, "SS", "Storage server acceptor started on STORAGE_PORT");
+    // printf("Storage server acceptor started on port %d\n", STORAGE_PORT);
+    // log_message(NULL, 0, "SS", "Storage server acceptor started on STORAGE_PORT");
 
     if ((naming_server_fd = socket(AF_INET, SOCK_STREAM, 0)) == 0)
     {
@@ -1019,7 +1019,7 @@ int main()
 
     naming_addr.sin_family = AF_INET;
     naming_addr.sin_addr.s_addr = INADDR_ANY;
-    naming_addr.sin_port = htons(NAMING_PORT);
+    naming_addr.sin_port = 0;
 
     if (bind(naming_server_fd, (struct sockaddr *)&naming_addr, sizeof(naming_addr)) < 0)
     {
@@ -1036,9 +1036,13 @@ int main()
 
         exit(EXIT_FAILURE);
     }
-
-    printf("Naming server is listening for clients on port %d...\n", NAMING_PORT);
-    log_message(NULL, 0, "NM", "Naming server is listening for clients on NAMING_PORT");
+    char ip_buffer[100];
+    inet_ntop(AF_INET, &(storage_addr.sin_addr), ip_buffer, INET_ADDRSTRLEN);
+    int Storage_port = ntohs(storage_addr.sin_port);
+    int naming_port=ntohs(naming_addr.sin_port);
+    printf("IP: %s \nStorage_port :%d\nnaming_port :%d\n",ip_buffer,Storage_port,naming_port);
+    // printf("Naming server is listening for clients on port %d...\n", NAMING_PORT);
+    // log_message(NULL, 0, "NM", "Naming server is listening for clients on NAMING_PORT");
 
     // Handle client connections
     while (1)

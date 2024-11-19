@@ -67,6 +67,9 @@ typedef struct Node
 struct ClientData
 {
     int socket;
+    int client_port;
+    int port;
+    char* ip;
     Node *root;
 };
 

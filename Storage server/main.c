@@ -182,8 +182,8 @@ void *namingServerHandler(void *arg)
             struct sockaddr_in naming_serv_addr;
             naming_server_sock = socket(AF_INET, SOCK_STREAM, 0);
             naming_serv_addr.sin_family = AF_INET;
-            naming_serv_addr.sin_port = htons(8080);
-            inet_pton(AF_INET, "127.0.0.1", &naming_serv_addr.sin_addr);
+            naming_serv_addr.sin_port = info->port;
+            inet_pton(AF_INET, info->ip, &naming_serv_addr.sin_addr);
 
             while (connect(naming_server_sock, (struct sockaddr *)&naming_serv_addr,
                            sizeof(naming_serv_addr)) < 0)
@@ -192,7 +192,7 @@ void *namingServerHandler(void *arg)
             }
 
             // Reregister with naming server
-            if (sendServerInfo(naming_server_sock, "127.0.0.1", PORT, PORT+2, root) < 0)
+            if (sendServerInfo(naming_server_sock, info->ip, info->port, info->client_port, root) < 0)
             {
                 printf("Failed to re-register with naming server\n");
                 continue;
@@ -252,58 +252,22 @@ void cleanupAsyncWriter()
 }
 
 // Main function
-int main()
+int main(int argc, char *argv[])
 {
-    Node *root = createNode("/home/mehulagarwal/Documents/sem3/trial", DIRECTORY_NODE, READ | WRITE | EXECUTE, "/home/mehulagarwal/Documents/sem3/trial");
-    traverseAndAdd(root, "/home/mehulagarwal/Documents/sem3/trial");
-    // printFileSystemTree(root,10);
-    int naming_server_sock;
-    struct sockaddr_in naming_naming_serv_addr;
-    struct sockaddr_in naming_serv_addr;
-    naming_server_sock = socket(AF_INET, SOCK_STREAM, 0);
-    if (naming_server_sock < 0)
+    if (argc != 3)
     {
-        perror("Socket creation failed");
+        fprintf(stderr, "Usage: %s <IP Address> <Port>\n", argv[0]);
         exit(EXIT_FAILURE);
     }
-    naming_serv_addr.sin_family = AF_INET;
-    naming_serv_addr.sin_port = htons(PORT);
-    if (inet_pton(AF_INET, "127.0.0.1", &naming_serv_addr.sin_addr) <= 0)
+
+    // Parse IP address and port from command-line arguments
+    const char *ip_address = argv[1];
+    int port = atoi(argv[2]);
+    if (port <= 0 || port > 65535)
     {
-        perror("Invalid address or address not supported");
+        fprintf(stderr, "Invalid port number. Please enter a value between 1 and 65535.\n");
         exit(EXIT_FAILURE);
     }
-    while (1)
-    {
-        if (connect(naming_server_sock, (struct sockaddr *)&naming_serv_addr, sizeof(naming_serv_addr)) < 0)
-        {
-            perror("Connection failed");
-            return 0;
-        }
-        else
-        {
-            printf("Connected to Storage server. \n");
-            break;
-        }
-    }
-    if (sendServerInfo(naming_server_sock, "127.0.0.1", PORT, PORT+2, root) < 0)
-    {
-        printf("Failed to send server information\n");
-    }
-    else
-    {
-        printf("Successfully registered with naming server\n");
-    }
-    pthread_t naming_server_thread;
-    struct ClientData *server_info = malloc(sizeof(struct ClientData));
-    server_info->socket = naming_server_sock;
-    server_info->root = root;
-    if (pthread_create(&naming_server_thread, NULL, namingServerHandler, server_info) != 0)
-    {
-        perror("Failed to create naming server handler thread");
-        exit(EXIT_FAILURE);
-    }
-    pthread_detach(naming_server_thread);
     int storage_server_sock;
     struct sockaddr_in storage_serv_addr;
     storage_server_sock = socket(AF_INET, SOCK_STREAM, 0);
@@ -314,7 +278,7 @@ int main()
     }
     storage_serv_addr.sin_family = AF_INET;
     storage_serv_addr.sin_addr.s_addr = INADDR_ANY;
-    storage_serv_addr.sin_port = htons(PORT+2);
+    storage_serv_addr.sin_port =0;
     int opt = 1;
     if (setsockopt(storage_server_sock, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0)
     {
@@ -336,10 +300,67 @@ int main()
         perror("Failed to create flush thread");
         return 1;
     }
-
-    // Wait for the flush thread to finish (in this case, it runs indefinitely)
     pthread_detach(flushThread);
-    printf("Storage server is listening for client connections on port %d...\n", PORT+2);
+    int client_port = ntohs(storage_serv_addr.sin_port); // Store the port in global variable
+
+    printf("Storage server is listening for client connections on port %d...\n", client_port);
+
+
+    Node *root = createNode("/home/mehulagarwal/Documents/sem3/trial", DIRECTORY_NODE, READ | WRITE | EXECUTE, "/home/mehulagarwal/Documents/sem3/trial");
+    traverseAndAdd(root, "/home/mehulagarwal/Documents/sem3/trial");
+    // printFileSystemTree(root,10);
+    int naming_server_sock;
+    struct sockaddr_in naming_naming_serv_addr;
+    struct sockaddr_in naming_serv_addr;
+    naming_server_sock = socket(AF_INET, SOCK_STREAM, 0);
+    if (naming_server_sock < 0)
+    {
+        perror("Socket creation failed");
+        exit(EXIT_FAILURE);
+    }
+    naming_serv_addr.sin_family = AF_INET;
+    naming_serv_addr.sin_port = htons(port);
+    if (inet_pton(AF_INET, ip_address, &naming_serv_addr.sin_addr) <= 0)
+    {
+        perror("Invalid address or address not supported");
+        exit(EXIT_FAILURE);
+    }
+    while (1)
+    {
+        if (connect(naming_server_sock, (struct sockaddr *)&naming_serv_addr, sizeof(naming_serv_addr)) < 0)
+        {
+            perror("Connection failed");
+            return 0;
+        }
+        else
+        {
+            printf("Connected to Storage server. \n");
+            break;
+        }
+    }
+    
+    if (sendServerInfo(naming_server_sock, ip_address, port, client_port, root) < 0)
+    {
+        printf("Failed to send server information\n");
+    }
+    else
+    {
+        printf("Successfully registered with naming server\n");
+    }
+    pthread_t naming_server_thread;
+    struct ClientData *server_info = malloc(sizeof(struct ClientData));
+    server_info->socket = naming_server_sock;
+    server_info->root = root;
+    server_info->client_port=client_port;
+    server_info->port=port;
+    server_info->ip=ip_address;
+    if (pthread_create(&naming_server_thread, NULL, namingServerHandler, server_info) != 0)
+    {
+        perror("Failed to create naming server handler thread");
+        exit(EXIT_FAILURE);
+    }
+    pthread_detach(naming_server_thread);
+    
     while (1)
     {
         struct sockaddr_in client_addr;
