@@ -251,6 +251,37 @@ void cleanupAsyncWriter()
     pthread_mutex_unlock(&queueMutex);
 }
 
+void get_local_ip(char *ip_buffer, size_t buffer_size)
+{
+    struct ifaddrs *ifaddr, *ifa;
+    int family;
+
+    if (getifaddrs(&ifaddr) == -1)
+    {
+        perror("getifaddrs");
+        exit(EXIT_FAILURE);
+    }
+
+    for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next)
+    {
+        if (ifa->ifa_addr == NULL)
+            continue;
+
+        family = ifa->ifa_addr->sa_family;
+        if (family == AF_INET)
+        { // IPv4 address
+            if (strcmp(ifa->ifa_name, "lo") != 0)
+            { // Exclude loopback interface
+                inet_ntop(AF_INET, &((struct sockaddr_in *)ifa->ifa_addr)->sin_addr, ip_buffer, buffer_size);
+                freeifaddrs(ifaddr);
+                return;
+            }
+        }
+    }
+    freeifaddrs(ifaddr);
+    strncpy(ip_buffer, "Unknown", buffer_size);
+}
+
 // Main function
 int main(int argc, char *argv[])
 {
@@ -276,6 +307,7 @@ int main(int argc, char *argv[])
         perror("Socket creation failed");
         exit(EXIT_FAILURE);
     }
+    memset(&storage_serv_addr, 0, sizeof(storage_serv_addr));
     storage_serv_addr.sin_family = AF_INET;
     storage_serv_addr.sin_addr.s_addr = INADDR_ANY;
     storage_serv_addr.sin_port =0;
@@ -290,7 +322,19 @@ int main(int argc, char *argv[])
         perror("Bind failed");
         exit(EXIT_FAILURE);
     }
-    if (listen(storage_server_sock, 10) < 0)
+    struct sockaddr_in local_addr;
+    socklen_t addr_len = sizeof(local_addr);
+    if (getsockname(storage_server_sock, (struct sockaddr *)&local_addr, &addr_len) < 0)
+    {
+        perror("getsockname failed");
+        exit(EXIT_FAILURE);
+    }
+    int client_port = ntohs(local_addr.sin_port);
+    // Print the local IP and port assigned to the socket
+    // printf("Storage server is running on IP: %s, Port: %d\n",
+    //    inet_ntoa(local_addr.sin_addr), ntohs(local_addr.sin_port));
+
+    if (listen(storage_server_sock, 100) < 0)
     {
         perror("Listen failed");
         exit(EXIT_FAILURE);
@@ -301,13 +345,14 @@ int main(int argc, char *argv[])
         return 1;
     }
     pthread_detach(flushThread);
-    int client_port = ntohs(storage_serv_addr.sin_port); // Store the port in global variable
+    char ip_buffer[INET_ADDRSTRLEN];
+    get_local_ip(ip_buffer, sizeof(ip_buffer));
+    // int client_port = ntohs(storage_serv_addr.sin_port); // Store the port in global variable
 
     printf("Storage server is listening for client connections on port %d...\n", client_port);
 
-
-    Node *root = createNode("/home/mehulagarwal/Documents/sem3/trial", DIRECTORY_NODE, READ | WRITE | EXECUTE, "/home/mehulagarwal/Documents/sem3/trial");
-    traverseAndAdd(root, "/home/mehulagarwal/Documents/sem3/trial");
+    Node *root = createNode("home/mehulagarwal/Documents/sem1", DIRECTORY_NODE, READ | WRITE | EXECUTE, "home/mehulagarwal/Documents/sem1");
+    traverseAndAdd(root, "home/mehulagarwal/Documents/sem1");
     // printFileSystemTree(root,10);
     int naming_server_sock;
     struct sockaddr_in naming_naming_serv_addr;
@@ -338,8 +383,8 @@ int main(int argc, char *argv[])
             break;
         }
     }
-    
-    if (sendServerInfo(naming_server_sock, ip_address, port, client_port, root) < 0)
+
+    if (sendServerInfo(naming_server_sock, ip_buffer, port, client_port, root) < 0)
     {
         printf("Failed to send server information\n");
     }
@@ -351,16 +396,16 @@ int main(int argc, char *argv[])
     struct ClientData *server_info = malloc(sizeof(struct ClientData));
     server_info->socket = naming_server_sock;
     server_info->root = root;
-    server_info->client_port=client_port;
-    server_info->port=port;
-    server_info->ip=ip_address;
+    server_info->client_port = client_port;
+    server_info->port = port;
+    server_info->ip = ip_address;
     if (pthread_create(&naming_server_thread, NULL, namingServerHandler, server_info) != 0)
     {
         perror("Failed to create naming server handler thread");
         exit(EXIT_FAILURE);
     }
     pthread_detach(naming_server_thread);
-    
+
     while (1)
     {
         struct sockaddr_in client_addr;
