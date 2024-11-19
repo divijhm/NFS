@@ -17,7 +17,7 @@
 #define ACK_RECEIVE_PORT 9091 // Dedicated port for receiving ACKs
 int ack_socket;               // Declare globally to be accessed by both functions
 struct sockaddr_in ack_addr;
-
+int ack_port;
 void displayHelp()
 {
     printf("\nAvailable commands:\n");
@@ -85,7 +85,7 @@ void initializeAckSocket()
 
     // Set up the acknowledgment socket address
     ack_addr.sin_family = AF_INET;
-    ack_addr.sin_port = htons(ACK_RECEIVE_PORT);
+    ack_addr.sin_port = 0; // Dynamic port assignment
     ack_addr.sin_addr.s_addr = INADDR_ANY;
 
     // Bind the socket to the address and port
@@ -96,6 +96,18 @@ void initializeAckSocket()
         exit(-1);
     }
 
+    // Retrieve the dynamically assigned port
+    socklen_t addr_len = sizeof(ack_addr);
+    if (getsockname(ack_socket, (struct sockaddr *)&ack_addr, &addr_len) < 0)
+    {
+        perror("getsockname failed");
+        close(ack_socket);
+        exit(-1);
+    }
+    ack_port = ntohs(ack_addr.sin_port); // Store the port in global variable
+
+    printf("Acknowledgment socket initialized on port: %d\n", ack_port);
+
     // Start listening for incoming ACKs
     if (listen(ack_socket, 1) < 0)
     {
@@ -103,8 +115,6 @@ void initializeAckSocket()
         close(ack_socket);
         exit(-1);
     }
-
-    printf("Client is listening for ACKs on port %d...\n", ACK_RECEIVE_PORT);
 }
 pthread_t ack_thread;
 
@@ -305,7 +315,7 @@ void handleWrite(int sock, const char *command)
     recv(sock, buffer, sizeof(buffer), 0);
     // Send content size
     memset(buffer,0, sizeof(buffer));
-    snprintf(buffer, sizeof(buffer), "FILE_SIZE:%ld", contentSize);
+    snprintf(buffer, sizeof(buffer), "FILE_SIZE:%ld|ACK_PORT:%d", contentSize,ack_port);
     send(sock, buffer, strlen(buffer), 0);
     // recv(sock, buffer, sizeof(buffer), 0);
 
@@ -585,7 +595,10 @@ int main()
             char respond[100001];
             send(naming_sock, command, strlen(command), 0);
             memset(respond,0, sizeof(respond));
-            recv(naming_sock, respond, sizeof(respond), 0);
+            if(recv(naming_sock, respond, sizeof(respond), 0)<0)
+            {
+                perror("rec client");
+            }
             printf("%s\n", respond);
         }
         else if (strncmp(command, "DELETE ", 7) == 0)

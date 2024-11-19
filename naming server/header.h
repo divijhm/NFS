@@ -16,6 +16,7 @@
 #include <asm-generic/socket.h>
 #include<stdbool.h>
 #include <pthread.h>
+// #include"lru_cache.h"
 #include <ctype.h>
 #define TABLE_SIZE 10
 #define MAX_COMMAND_LENGTH 10
@@ -78,6 +79,7 @@ typedef struct Node
 typedef struct StorageServer
 {
     char ip[16];
+    int id;
     int nm_port;
     int client_port;
     Node *root;
@@ -113,27 +115,6 @@ typedef struct StorageServerList
     struct StorageServerList *next;
 } StorageServerList;
 
-typedef struct CacheNode
-{
-    Node *node;
-    char *key;
-    struct CacheNode *prev;
-    struct CacheNode *next;
-} CacheNode;
-
-typedef struct LRUCache
-{
-    int capacity;
-    int size;
-    CacheNode *head;
-    CacheNode *tail;
-    CacheNode **hashTable;
-} LRUCache;
-
-LRUCache *createLRUCache(int capacity);
-void freeLRUCache(LRUCache *cache);
-Node *getLRUCache(LRUCache *cache, const char *key);
-void putLRUCache(LRUCache *cache, const char *key, Node *node);
 unsigned int hash(const char *str);
 NodeTable *createNodeTable();
 Node *createNode(const char *name, NodeType type, Permissions perms, const char *dataLocation);

@@ -56,6 +56,7 @@ typedef struct Node
 {
     char *name;      
     NodeType type;
+    int lock_type;
     Permissions permissions;
     char *dataLocation;
     struct Node *parent;

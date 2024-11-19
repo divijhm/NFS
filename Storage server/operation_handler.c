@@ -43,6 +43,9 @@ void printUsage()
 
 ssize_t readFileChunk(Node *node, char *buffer, size_t size, off_t offset)
 {
+    // printf("lock_type = %d\n", node->lock_type);
+    node->lock_type = 1; // Set read lock
+    // printf("lock_type = %d\n", node->lock_type);
     int fd = open(node->dataLocation, O_RDONLY);
     if (fd < 0)
         return -1;
@@ -50,6 +53,8 @@ ssize_t readFileChunk(Node *node, char *buffer, size_t size, off_t offset)
     lseek(fd, offset, SEEK_SET);
     ssize_t bytes = read(fd, buffer, size);
     close(fd);
+    node->lock_type = 0; // Release lock
+    // printf("lock_type = %d\n", node->lock_type);
 
     return bytes;
 }
@@ -57,6 +62,9 @@ ssize_t readFileChunk(Node *node, char *buffer, size_t size, off_t offset)
 // Helper function to write file in chunks
 ssize_t writeFileChunk(Node *node, const char *buffer, size_t size, off_t offset)
 {
+    // printf("lock_type = %d\n", node->lock_type);
+    node->lock_type = 2; // Set write lock
+    // printf("lock_type = %d\n", node->lock_type);
     int fd = open(node->dataLocation, O_WRONLY | O_APPEND);
     if (fd < 0)
         return -1;
@@ -64,6 +72,8 @@ ssize_t writeFileChunk(Node *node, const char *buffer, size_t size, off_t offset
     lseek(fd, offset, SEEK_SET);
     ssize_t bytes = write(fd, buffer, size);
     close(fd);
+    node->lock_type = 0; // Release lock
+    // printf("lock_type = %d\n", node->lock_type);
 
     return bytes;
 }
@@ -310,6 +320,12 @@ void processCommand_user(Node *root, char *input, int client_socket)
 
         if (cmd == CMD_READ)
         {
+            if (targetNode->lock_type == 2)
+            {
+                snprintf(response, sizeof(response), "Error: File is being written to\n");
+                send(client_socket, response, strlen(response), 0);
+                return;
+            }
             ssize_t bytes;
             off_t offset = 0;
             struct stat st;
@@ -352,6 +368,18 @@ void processCommand_user(Node *root, char *input, int client_socket)
         }
         else if (cmd == CMD_WRITE)
         {
+            if (targetNode->lock_type == 2)
+            {
+                snprintf(response, sizeof(response), "Error: File is being written to\n");
+                send(client_socket, response, strlen(response), 0);
+                return;
+            }
+            if (targetNode->lock_type == 1)
+            {
+                snprintf(response, sizeof(response), "Error: File is being read to\n");
+                send(client_socket, response, strlen(response), 0);
+                return;
+            }
             send(client_socket, "abcdd\n", strlen("abcdd\n"), 0);
 
             // First receive file size from client
@@ -370,7 +398,8 @@ void processCommand_user(Node *root, char *input, int client_socket)
                 return;
             }
             long fileSize;
-            if (sscanf(buffer, "FILE_SIZE:%ld", &fileSize) != 1)
+            int ack_port;
+            if (sscanf(buffer, "FILE_SIZE:%ld|ACK_PORT:%d", &fileSize, &ack_port) != 2)
             {
                 send(client_socket, " \033[1;31mERROR 46:\033[0m \033[38;5;214mInvalid file size format!\033[0m\n\0",
                      strlen(" \033[1;31mERROR 46:\033[0m \033[38;5;214mInvalid file size format!\033[0m\n\0"), 0);
@@ -433,7 +462,7 @@ void processCommand_user(Node *root, char *input, int client_socket)
                 }
                 char client_ip[INET_ADDRSTRLEN];
                 inet_ntop(AF_INET, &client_addr.sin_addr, client_ip, INET_ADDRSTRLEN);
-                int client_port = ntohs(client_addr.sin_port);
+                int client_port = ack_port;
                 char *asyncDataBuffer = malloc(fileSize);
 
                 if (!asyncDataBuffer)
@@ -463,7 +492,7 @@ void processCommand_user(Node *root, char *input, int client_socket)
                     memcpy(asyncDataBuffer + totalReceived, buffer, bytesReceived);
                     totalReceived += bytesReceived;
                 }
-                memset(buffer, 0 ,sizeof(buffer));
+                memset(buffer, 0, sizeof(buffer));
                 recv(client_socket, buffer, sizeof(buffer), 0);
 
                 send(client_socket, "ACK: WRITE REQUEST ACCEPTED\n", strlen("ACK: WRITE REQUEST ACCEPTED\n"), 0);
@@ -621,6 +650,7 @@ void processCommand_user(Node *root, char *input, int client_socket)
         if (createEmptyNode(parentDir, name2, type))
         {
             memset(response, 0, sizeof(response));
+
             snprintf(response, sizeof(response), "CREATE DONE");
             send(client_socket, response, strlen(response), 0);
             memset(response, 0, sizeof(response));
@@ -682,6 +712,9 @@ void processCommand_namingServer(Node *root, char *input, int client_socket)
     switch (cmd)
     {
     case CMD_CREATE:
+        // char ack[100001];
+        // send(client_socket, "lala lala\n", strlen("lala lala\n"), 0);
+        // recv(client_socket,ack,sizeof(ack),0);
         if (sscanf(cmd_start, "%s %d %s", typeStr, &temp, path) != 3)
         {
             memset(response, 0, sizeof(response));
@@ -717,8 +750,15 @@ void processCommand_namingServer(Node *root, char *input, int client_socket)
         if (createEmptyNode(parentDir, name, type))
         {
             memset(response, 0, sizeof(response));
+            printf("hillo\n");
+            fflush(stdout);
             snprintf(response, sizeof(response), "CREATE DONE");
-            send(client_socket, response, strlen(response), 0);
+            if (send(client_socket, response, strlen(response), 0) < 0)
+            {
+                perror("hajnckm");
+            }
+            printf("sent\n");
+            fflush(stdout);
             memset(response, 0, sizeof(response));
             return;
         }

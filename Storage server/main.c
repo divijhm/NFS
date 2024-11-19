@@ -254,8 +254,8 @@ void cleanupAsyncWriter()
 // Main function
 int main()
 {
-    Node *root = createNode("/home/divijhmangtani/Downloads", DIRECTORY_NODE, READ | WRITE | EXECUTE, "/home/divijhmangtani/Downloads");
-    traverseAndAdd(root, "/home/divijhmangtani/Downloads");
+    Node *root = createNode("/home/mehulagarwal/Documents/sem3/trial", DIRECTORY_NODE, READ | WRITE | EXECUTE, "/home/mehulagarwal/Documents/sem3/trial");
+    traverseAndAdd(root, "/home/mehulagarwal/Documents/sem3/trial");
     // printFileSystemTree(root,10);
     int naming_server_sock;
     struct sockaddr_in naming_naming_serv_addr;
