@@ -29,6 +29,11 @@
 #define PATH_SEPARATOR "/"
 #define LOG_FILE "naming_server.log"
 
+extern pthread_mutex_t log_mutex;
+extern void log_message(const char *ip, int port, const char *role, const char *message);
+extern void get_ip_and_port(struct sockaddr_in *sa, char *ip_buffer, int *port);
+extern const char *log_file_path;
+
 #define ACK_RECEIVE_PORT 9091 // Dedicated port for receiving ACKs
 
 #define ACK_PORT 8090 // Port for sending acknowledgment to naming server
@@ -168,8 +173,6 @@ void recursiveList(Node *node, const char *current_path, char *response, int *re
 void copyDirectoryContents(Node *sourceDir, Node *destDir);
 void *ackListener(void *arg);
 void forwardAckToClient(const char *clientIP, int clientPort, const char *ack_message);
-void logEvent(const char *level, const char *ip, int port, const char *message);
-
 void backup_data(StorageServerTable *server_table);
 int take_backup(StorageServerTable *server_table, StorageServer *server, StorageServer *destination);
 

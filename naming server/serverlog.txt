@@ -1,0 +1,156 @@
+[2024-11-19 16:35:45] Acknowledgment listener thread started.
+[2024-11-19 16:35:45] Naming Server is listening for ACKs on ACK_PORT
+[2024-11-19 16:35:45] Storage server acceptor started on STORAGE_PORT
+[2024-11-19 16:35:45] Naming server is listening for clients on NAMING_PORT
+[2024-11-19 16:35:51] New Storage Server Connected!
+[2024-11-19 16:35:51] 127.0.0.1:59618 Received from SS: 127.0.0.1
+[2024-11-19 16:35:51] 127.0.0.1:59618 Sent to SS: 127.0.0.1
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received name_len
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain- Received Name:: /home/server3
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received NodeType
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Permissions
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received loc_len
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain- Received dataLoaction: /home/server3
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received has_children
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received name_len
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain- Received Name:: h3.txt
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received NodeType
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Permissions
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received loc_len
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain- Received dataLoaction: /home/server3/h3.txt
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received has_children
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received name_len
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain- Received Name:: backup_2
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received NodeType
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Permissions
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received loc_len
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain- Received dataLoaction: /home/server3/backup_2
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received has_children
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received name_len
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain- Received Name:: backup_3
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received NodeType
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Permissions
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received loc_len
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain- Received dataLoaction: /home/server3/backup_3
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received has_children
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Received Marker
+[2024-11-19 16:35:51] 127.0.0.1:59618 Receiving Node Chain: Sent OK
+[2024-11-19 16:35:51] Storage server successfully registered:
+IP: 127.0.0.1
+Naming Port: 8080
+Client Port: 8082
+Root directory: /home/server3
+Total storage servers connected: 1
+
+[2024-11-19 16:36:10] 127.0.0.1:34178 Received from Client: CREATE DIR 1 /makichu
+[2024-11-19 16:36:10] 127.0.0.1:8080 Sent to SS: CREATE DIR 1 /makichu
+[2024-11-19 16:39:02] 127.0.0.1:57828 Received from Client: WRITE /h3.txt
+[2024-11-19 16:39:26] 127.0.0.1:45184 Received from Client: LIST
+[2024-11-19 16:39:26] 127.0.0.1:45184 Sent to Client: Path: /home/server3, Type: Directory
+Path: /home/server3/h3.txt, Type: File
+Path: /home/server3/backup_2, Type: Directory
+Path: /home/server3/backup_3, Type: Directory
+
+[2024-11-19 16:39:57] 127.0.0.1:45184 Received from Client: READ h3.txt
+[2024-11-19 16:41:37] 127.0.0.1:53144 Received from Client: LIST
+[2024-11-19 16:41:37] 127.0.0.1:53144 Sent to Client: Path: /home/server3, Type: Directory
+Path: /home/server3/h3.txt, Type: File
+Path: /home/server3/backup_2, Type: Directory
+Path: /home/server3/backup_3, Type: Directory
+

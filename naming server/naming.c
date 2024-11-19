@@ -3,30 +3,35 @@
 
 LRUCache* cache;
 
-void logEvent(const char *level, const char *ip, int port, const char *message)
-{
-    FILE *log_file = fopen(LOG_FILE, "a");
-    if (!log_file)
-    {
-        perror("Failed to open log file");
-        return;
-    }
+pthread_mutex_t log_mutex = PTHREAD_MUTEX_INITIALIZER;  // Mutex to protect log file access
 
-    // Get current timestamp
-    time_t now = time(NULL);
-    struct tm *local_time = localtime(&now);
-    char timestamp[20];
-    strftime(timestamp, sizeof(timestamp), "%Y-%m-%d %H:%M:%S", local_time);
+// Log file path
+const char *log_file_path = "serverlog.txt";
 
-    // Use "N/A" if IP is NULL
-    const char *log_ip = (ip != NULL) ? ip : "N/A";
+// void logEvent(const char *level, const char *ip, int port, const char *message)
+// {
+//     FILE *log_file = fopen(LOG_FILE, "a");
+//     if (!log_file)
+//     {
+//         perror("Failed to open log file");
+//         return;
+//     }
 
-    // Write log entry
-    fprintf(log_file, "[%s] [%s] [IP: %s:%d] %s\n", timestamp, level, log_ip, port, message);
-    printf("[%s] [%s] [IP: %s:%d] %s\n", timestamp, level, log_ip, port, message); // Optional console output
+//     // Get current timestamp
+//     time_t now = time(NULL);
+//     struct tm *local_time = localtime(&now);
+//     char timestamp[20];
+//     strftime(timestamp, sizeof(timestamp), "%Y-%m-%d %H:%M:%S", local_time);
 
-    fclose(log_file);
-}
+//     // Use "N/A" if IP is NULL
+//     const char *log_ip = (ip != NULL) ? ip : "N/A";
+
+//     // Write log entry
+//     fprintf(log_file, "[%s] [%s] [IP: %s:%d] %s\n", timestamp, level, log_ip, port, message);
+//     printf("[%s] [%s] [IP: %s:%d] %s\n", timestamp, level, log_ip, port, message); // Optional console output
+
+//     fclose(log_file);
+// }
 StorageServerTable *createStorageServerTable()
 {
     StorageServerTable *table = (StorageServerTable *)malloc(sizeof(StorageServerTable));
@@ -201,6 +206,7 @@ void *storageServerHandler(void *arg)
             server->active = false;
             pthread_mutex_unlock(&server->lock);
             printf("Storage server %s disconnected\n", server->ip);
+            log_message(server->ip, server->nm_port, "SS", "Storage Server Disconnected.");
             break;
         }
 
@@ -238,15 +244,31 @@ void *clientHandler(void *arg)
     char path[MAX_PATH_LENGTH];
     char dest_path[MAX_PATH_LENGTH];
     ssize_t bytes_received;
+
+    struct sockaddr_in client_addr;
+    socklen_t addr_len = sizeof(client_addr);
+
+    // Now, let's log the action (get client's IP and port)
+    if (getpeername(client_socket, (struct sockaddr *)&client_addr, &addr_len) == -1) {
+    perror("getpeername failed");
+    return NULL;
+    }
+
+    // Extract the client IP address and port
+    char client_ip[INET_ADDRSTRLEN];
+    int client_port;
+    get_ip_and_port(&client_addr, client_ip, &client_port);
     while (1)
     {
         memset(buffer, 0 , sizeof(buffer));
         bytes_received = recv(client_socket, buffer, sizeof(buffer), 0);
         buffer[bytes_received] = '\0';
+        log_message(client_ip, client_port, "Received from Client:", buffer);
         if (sscanf(buffer, "%s %s", command, path) < 1)
         {
-            send(client_socket, "Error: Invalid command format\n",
-                 strlen("Error: Invalid command format\n"), 0);
+            send(client_socket, " \033[1;31mERROR 101:\033[0m \033[38;5;214mInvalid command!\n\0\033[0m",
+                 strlen(" \033[1;31mERROR 101:\033[0m \033[38;5;214mInvalid command!\n\0\033[0m"), 0);
+            log_message(client_ip, client_port, "Sent to Client:", " \033[1;31mERROR 101:\033[0m \033[38;5;214mInvalid command!\n\0\033[0m");
             continue;
         }
         for (int i = 0; command[i]; i++)
@@ -257,13 +279,16 @@ void *clientHandler(void *arg)
         if (strcmp(command, "READ") == 0 || strcmp(command, "WRITE") == 0 || strcmp(command, "META") == 0 || strcmp(command, "STREAM") == 0)
         {
             StorageServer *server = findStorageServerByPath(table, path);
-            // printf("%s\n", server->root->name);
             if (!server)
             {
-                const char *error = "Path not found in any storage server ";
+                const char *error = " \033[1;31mERROR: 404\033[0m \033[38;5;214mPath not found!\n\0\033[0m";
                 send(client_socket, error, strlen(error), 0);
+                log_message(client_ip, client_port, "Sent to Client:", error);
+                printf("sent error\n");
+                fflush(stdout);
                 continue;
             }
+            printf("%s\n", server->root->name);
             pthread_mutex_lock(&server->lock);
             char response[MAX_BUFFER_SIZE];
             if (server->active)
@@ -272,11 +297,13 @@ void *clientHandler(void *arg)
                 memset(response, 0 , sizeof(response));
                 snprintf(response, sizeof(response), "StorageServer: %s : %d", server->ip, server->client_port);
                 send(client_socket, response, strlen(response), 0);
+                log_message(client_ip, client_port, "Sent to Client(SS Details):", response);
             }
             else
             {
-                const char *error = "Storage server is not active";
+                const char *error = " \033[1;31mERROR 402:\033[0m \033[38;5;214mStorge Server not active.\n\0\033[0m";
                 send(client_socket, error, strlen(error), 0);
+                log_message(client_ip, client_port, "Sent to Client:", error);
             }
             pthread_mutex_unlock(&server->lock);
         }
@@ -305,11 +332,14 @@ void *clientHandler(void *arg)
                 if (response_offset > 0)
                 {
                     send(client_socket, response, response_offset, 0); // Send the listing response to the client
+                    log_message(client_ip, client_port, "Sent to Client:", response);
+                    
                 }
                 else
                 {
-                    const char *error = "No files or directories found in the specified path across all servers.";
+                    const char *error = " \033[1;31mERROR 401:\033[0m \033[38;5;214mNo Files or Directories found in the path.\n\0\033[0m";
                     send(client_socket, error, strlen(error), 0);
+                    log_message(client_ip, client_port, "Sent to Client:", error);
                 }
             }
             else
@@ -317,8 +347,10 @@ void *clientHandler(void *arg)
                 StorageServerList *servers = findStorageServersByPath_List(table, path);
                 if (!servers)
                 {
-                    const char *error = "Path not found in any storage server";
+                    const char *error = " \033[1;31mERROR 404:\033[0m \033[38;5;214mPath not found!\n\0\033[0m";
                     send(client_socket, error, strlen(error), 0);
+                    log_message(client_ip, client_port, "Sent to Client:", error);
+
                     continue;
                 }
 
@@ -333,8 +365,9 @@ void *clientHandler(void *arg)
                         Node *target_node = searchPath(server->root, path);
                         if (!target_node)
                         {
-                            const char *error = "Specified path not found in the storage server";
+                            const char *error = " \033[1;31mERROR 404:\033[0m \033[38;5;214mPath not found!\n\0\033[0m";
                             send(client_socket, error, strlen(error), 0);
+                            log_message(client_ip, client_port, "Sent to Client:", error);
                             pthread_mutex_unlock(&server->lock);
                             continue;
                         }
@@ -347,8 +380,10 @@ void *clientHandler(void *arg)
                     }
                     else
                     {
-                        const char *error = "Storage server is not active";
+                        const char *error = " \033[1;31mERROR 402:\033[0m \033[38;5;214mStorage Server not active.\0\n\033[0m";
                         send(client_socket, error, strlen(error), 0);
+                        log_message(client_ip, client_port, "Sent to Client:", error);
+
                     }
                     pthread_mutex_unlock(&server->lock);
                 }
@@ -357,11 +392,14 @@ void *clientHandler(void *arg)
                 if (response_offset > 0)
                 {
                     send(client_socket, response, response_offset, 0); // Send the listing response to the client
+                    log_message(client_ip, client_port, "Sent to Client:", response);
+
                 }
                 else
                 {
-                    const char *error = "No files or directories found in the specified path across all servers.";
+                    const char *error = " \033[1;31mERROR 401:\033[0m \033[38;5;214mNo files or directories found in the path.\n\0\033[0m";
                     send(client_socket, error, strlen(error), 0);
+                    log_message(client_ip, client_port, "Sent to Client:", error);
                 }
 
                 // Free the list of servers
@@ -411,8 +449,10 @@ void *clientHandler(void *arg)
                         {
                             char respond[100001];
                             send(server->socket, buffer, strlen(buffer), 0);
+                            log_message(server->ip, server->nm_port, "Sent to SS:", buffer);
                             memset(respond, 0 , sizeof(respond));
                             recv(server->socket, respond, sizeof(respond), 0);
+                            log_message(server->ip, server->nm_port, "Received from SS:", respond);
                             printf("%s\n", respond);
                             if (strncmp(respond, "CREATE DONE", 11) == 0)
                             {
@@ -420,7 +460,8 @@ void *clientHandler(void *arg)
                                 char *lastSlash = strrchr(path, '/');
                                 if (!lastSlash)
                                 {
-                                    send(client_socket, "Error: Invalid path format", strlen("Error: Invalid path format"), 0);
+                                    send(client_socket, " \033[1;31mERROR 404:\033[0m \033[38;5;214mPath not found!\033[0m\n\0", strlen(" \033[1;31mERROR 404:\033[0m \033[38;5;214mPath not found!\033[0m\n\0"), 0);
+                                    log_message(client_ip, client_port, "Sent to Client:", " \033[1;31mERROR 404:\033[0m \033[38;5;214mPath not found!\033[0m\n\0" );
                                     return NULL;
                                 }
                                 *lastSlash = '\0';
@@ -429,7 +470,9 @@ void *clientHandler(void *arg)
                                 *lastSlash = '/';
                                 if (!parentDir)
                                 {
-                                    send(client_socket, "Error: Parent directory not found", strlen("Error: Parent directory not found"), 0);
+                                    send(client_socket, " \033[1;31mERROR 100:\033[0m \033[38;5;214mParent Directory Missing!\033[0m\n\0", strlen(" \033[1;31mERROR 100:\033[0m \033[38;5;214mParent Directory Missing!\033[0m\n\0"), 0);
+                                    log_message(client_ip, client_port, "Sent to Client:", " \033[1;31mERROR 100:\033[0m \033[38;5;214mParent Directory Missing!\033[0m\n\0" );
+                                    
                                     return NULL;
                                 }
                                 NodeType typ;
@@ -446,23 +489,32 @@ void *clientHandler(void *arg)
                                 insertNode(parentDir->children, newNode);
                             }
                             send(client_socket, respond, strlen(respond), 0);
+                            log_message(client_ip, client_port, "Sent to Client:", respond );
+
                         }
                         else
                         {
                             const char *error = "Storage server is not active";
                             send(client_socket, error, strlen(error), 0);
+                            log_message(client_ip, client_port, "Sent to Client:", error );
+
+                            
                         }
                         pthread_mutex_unlock(&server->lock);
                     }
                     else
                     {
-                        const char *error = "No, such storage server exit";
+                        const char *error = " \033[1;31mERROR 402:\033[0m \033[38;5;214mStorage Server not active.\033[0m\n\0";
                         send(client_socket, error, strlen(error), 0);
+                        log_message(client_ip, client_port, "Sent to Client:", error );
+
                     }
                 }
                 else
                 {
-                    send(client_socket, "Error: Invalid CREATE type\n", strlen("Error: Invalid CREATE type\n"), 0);
+                    send(client_socket, " \033[1;31mERROR 101:\033[0m \033[38;5;214mInvalid Command CREATE type!\033[0m\n\0", strlen(" \033[1;31mERROR 101:\033[0m \033[38;5;214mInvalid Command CREATE type!\033[0m\n\0"), 0);
+                    log_message(client_ip, client_port, "Sent to Client:", " \033[1;31mERROR 101:\033[0m \033[38;5;214mInvalid Command CREATE type!\033[0m\n\0");
+
                 }
                 // }
             }
@@ -471,8 +523,10 @@ void *clientHandler(void *arg)
                 StorageServer *server = findStorageServerByPath(table, path);
                 if (!server)
                 {
-                    const char *error = "Path not found in any storage server";
+                    const char *error = " \033[1;31mERROR 404:\033[0m \033[38;5;214mPath not found!\033[0m\n\0";
                     send(client_socket, error, strlen(error), 0);
+                    log_message(client_ip, client_port, "Sent to Client:", error );
+                    
                     continue;
                 }
                 else
@@ -484,8 +538,12 @@ void *clientHandler(void *arg)
                         char respond[100001];
                         printf("server root %s\n", server->root->name);
                         send(server->socket, buffer, strlen(buffer), 0);
+                        log_message(server->ip, server->nm_port, "Sent to SS:", buffer );
+
                         memset(respond, 0, sizeof(respond));
                         recv(server->socket, respond, sizeof(respond), 0);
+                        log_message(server->ip, server->nm_port, "Received from SS:", respond );
+
                         printf("%s\n", respond);
                         if (strcmp(respond, "DELETE DONE") == 0)
                         {
@@ -495,11 +553,14 @@ void *clientHandler(void *arg)
                             putLRUCache(cache, path, NULL);
                         }
                         send(client_socket, respond, strlen(respond), 0);
+                        log_message(client_ip, client_port, "Sent to Client:", respond);
                     }
                     else
                     {
-                        const char *error = "Storage server is not active";
+                        const char *error = " \033[1;31mERROR 402:\033[0m \033[38;5;214mStorage Server not active.\033[0m\n\0";
                         send(client_socket, error, strlen(error), 0);
+                        log_message(client_ip, client_port, "Sent to Client:", error);
+
                     }
                     pthread_mutex_unlock(&server->lock);
                 }
@@ -510,15 +571,18 @@ void *clientHandler(void *arg)
                 // printf("%s\n", source_server->root->name);
                 if (!source_server)
                 {
-                    const char *error = "Source path does not exist in any storage server";
+                    const char *error = " \033[1;31mERROR 404:\033[0m \033[38;5;214mSource Path not found!\033[0m\n\0";
                     send(client_socket, error, strlen(error), 0);
+                    log_message(client_ip, client_port, "Sent to Client:", error);
+
                     continue;
                 }
                 Node *source_node = findNode(source_server->root, path);
                 if (!source_node)
                 {
-                    const char *error = "Source path not found";
+                    const char *error = " \033[1;31mERROR 404:\033[0m \033[38;5;214mSource Path not found!\033[0m\n\0";
                     send(client_socket, error, strlen(error), 0);
+                    log_message(client_ip, client_port, "Sent to Client:", error);
                     continue;
                 }
                 StorageServer *dest_server = findStorageServerByPath(table, dest_path);
@@ -531,8 +595,9 @@ void *clientHandler(void *arg)
                     dest_server = findStorageServerByPath(table, parent_path);
                     if (!dest_server)
                     {
-                        const char *error = "Destination path invalid";
+                        const char *error = " \033[1;31mERROR 404:\033[0m \033[38;5;214mDestination Path not found!\033[0m\n\0";
                         send(client_socket, error, strlen(error), 0);
+                        log_message(client_ip, client_port, "Sent to Client:", error);
                         continue;
                     }
 
@@ -540,8 +605,9 @@ void *clientHandler(void *arg)
                     Node *parent_node = findNode(dest_server->root, parent_path);
                     if (!parent_node || parent_node->type != DIRECTORY_NODE)
                     {
-                        const char *error = "Destination parent path is not a directory";
+                        const char *error = " \033[1;31mERROR 400:\033[0m \033[38;5;214mPath is not a directory!\033[0m\n\0";
                         send(client_socket, error, strlen(error), 0);
+                        log_message(client_ip, client_port, "Sent to Client:", error);
                         continue;
                     }
                     else
@@ -550,16 +616,23 @@ void *clientHandler(void *arg)
                         memset(buffer,0,sizeof(buffer));
                         snprintf(buffer,sizeof(buffer),"COPY %s %s",path,parent_path);
                         send(source_server->socket, buffer, strlen(buffer), 0);
+                        log_message(source_server->ip,source_server->nm_port, "Sent to SS:", buffer);
                         memset(init_cmd, 0 , sizeof(init_cmd));
                         recv(source_server->socket, init_cmd, sizeof(init_cmd), 0);
+                        log_message(source_server->ip,source_server->nm_port, "Received from SS:", init_cmd);
+
                         char server_info[MAX_BUFFER_SIZE];
                         memset(server_info, 0 , sizeof(server_info));
                         snprintf(server_info, sizeof(server_info), "SOURCE SERVER_INFO %s %d",
                                  dest_server->ip, dest_server->client_port);
                         send(source_server->socket, server_info, strlen(server_info), 0);
+                        log_message(source_server->ip,source_server->nm_port, "Sent to SS:", server_info);
+
                         char response[100001];
                         memset(response, 0 , sizeof(response));
                         recv(source_server->socket, response, sizeof(response), 0);
+                        log_message(source_server->ip,source_server->nm_port, "Received from SS:", response);
+
                         if (strncmp(response, "COPY DONE",9)==0)
                         {
                             //implement logic to copy files and directrix from the source hast table to dest in the directrix we are copying the data
@@ -569,8 +642,9 @@ void *clientHandler(void *arg)
                                 if (!destParentNode || destParentNode->type != DIRECTORY_NODE)
                                 {
                                     printf("Error: Destination path is not a valid directory\n");
-                                    const char *error = "Destination path is not a valid directory";
+                                    const char *error = " \033[1;31mERROR 400:\033[0m \033[38;5;214mDestination Path is not a directory!\033[0m\n\0";
                                     send(client_socket, error, strlen(error), 0);
+                                    log_message(client_ip, client_port, "Sent to Client:", error);
                                     continue;
                                 }
                                 addDirectory(destParentNode, source_node->name, source_node->permissions);
@@ -580,6 +654,8 @@ void *clientHandler(void *arg)
 
                                 const char *success = "Directory copied successfully";
                                 send(client_socket, success, strlen(success), 0);
+                                log_message(client_ip, client_port, "Sent to Client:", success);
+
                             }
                             else
                             {
@@ -591,9 +667,13 @@ void *clientHandler(void *arg)
                                     // handleCopyOperation(source_node, destParentNode, dest_path);
                                 const char *success = "File copied successfully";
                                 send(client_socket, success, strlen(success), 0);
+                                log_message(client_ip, client_port, "Sent to Client:", success);
+
                             }
                         }
                         send(client_socket, response, strlen(response), 0);
+                        log_message(client_ip, client_port, "Sent to Client:", response);
+
                     }
                 }
                 else
@@ -601,8 +681,10 @@ void *clientHandler(void *arg)
                     Node *dest_node = findNode(dest_server->root, dest_path);
                     if (dest_node->type == FILE_NODE)
                     {
-                        const char *error = "Destination parent path is not a directory";
+                        const char *error = " \033[1;31mERROR 400:\033[0m \033[38;5;214mDestination Path is not a directory!\033[0m\n\0";
                         send(client_socket, error, strlen(error), 0);
+                        log_message(client_ip, client_port, "Sent to Client:", error);
+
                         continue;
                     }
                     else
@@ -610,16 +692,22 @@ void *clientHandler(void *arg)
                         printf("hello\n");
                         char init_cmd[MAX_BUFFER_SIZE];
                         send(source_server->socket, buffer, strlen(buffer), 0);
+                        log_message(source_server->ip, source_server->nm_port, "Sent to SS:", buffer);
                         memset(init_cmd, 0, sizeof(init_cmd));
                         recv(source_server->socket, init_cmd, sizeof(init_cmd), 0);
+                        log_message(source_server->ip, source_server->nm_port, "Received from SS:", init_cmd);
                         char server_info[MAX_BUFFER_SIZE];
                         memset(server_info , 0  , sizeof(server_info));
                         snprintf(server_info, sizeof(server_info), "SOURCE SERVER_INFO %s %d",
                                  dest_server->ip, dest_server->client_port);
                         send(source_server->socket, server_info, strlen(server_info), 0);
+                        log_message(source_server->ip, source_server->nm_port, "Sent to SS:", server_info);
+                        
                         char response[100001];
                         memset(response, 0 , sizeof(response));
                         recv(source_server->socket, response, sizeof(response), 0);
+                        log_message(source_server->ip, source_server->nm_port, "Received from SS:", response);
+
                         if (strncmp(response, "COPY DONE", 9) == 0)
                         {
                             // implement logic to copy files and directrix from the source hast table to dest in the directrix we are copying the data
@@ -630,8 +718,9 @@ void *clientHandler(void *arg)
                                 if (!destParentNode || destParentNode->type != DIRECTORY_NODE)
                                 {
                                     printf("Error: Destination path is not a valid directory\n");
-                                    const char *error = "Destination path is not a valid directory";
+                                    const char *error = " \033[1;31mERROR 400:\033[0m \033[38;5;214mDestination Path is not a valid Directory!\033[0m\n\0";
                                     send(client_socket, error, strlen(error), 0);
+                                    log_message(client_ip, client_port, "Sent to Client:", error);
                                     continue;
                                 }
                                 addDirectory(destParentNode, source_node->name, source_node->permissions);
@@ -641,6 +730,8 @@ void *clientHandler(void *arg)
 
                                 const char *success = "Directory copied successfully";
                                 send(client_socket, success, strlen(success), 0);
+                                log_message(client_ip, client_port, "Sent to Client:", success);
+
                             }
                             else
                             {
@@ -652,9 +743,13 @@ void *clientHandler(void *arg)
                                 // handleCopyOperation(source_node, destParentNode, dest_path);
                                 const char *success = "File copied successfully";
                                 send(client_socket, success, strlen(success), 0);
+                                log_message(client_ip, client_port, "Sent to Client:", success);
+
                             }
                         }
                         send(client_socket, response, strlen(response), 0);
+                        log_message(client_ip, client_port, "Received from Client:", response);
+
                     }
                 }
             }
@@ -665,8 +760,10 @@ void *clientHandler(void *arg)
         }
         else
         {
-            send(client_socket, "Error: Unknown command\n",
-                 strlen("Error: Unknown command\n"), 0);
+            send(client_socket, " \033[1;31mERROR 101:\033[0m \033[38;5;214mInvalid Command!\033[0m\n\0",
+                 strlen(" \033[1;31mERROR 101:\033[0m \033[38;5;214mInvalid Command!\033[0m\n\0"), 0);
+                                log_message(client_ip, client_port, "Sent to Client:", " \033[1;31mERROR 101:\033[0m \033[38;5;214mInvalid Command!\033[0m\n\0");
+
         }
     }
 }
@@ -683,12 +780,30 @@ int receiveServerInfo(int sock, char *ip_out, int *nm_port_out, int *client_port
         perror("Failed to receive data");
         return -1;
     }
+    	struct sockaddr_in ss_addr;
+    	socklen_t addr_len = sizeof(ss_addr);
+    
+	// Now, let's log the action (get client's IP and port)
+    	if (getpeername(sock, (struct sockaddr *)&ss_addr, &addr_len) == -1) {
+        perror("getpeername failed");
+        return -1;
+    	}
+
+    	// Extract the client IP address and port
+    	char ss_ip[INET_ADDRSTRLEN];
+    	int ss_port;
+    	get_ip_and_port(&ss_addr, ss_ip, &ss_port);
+
+    	// Log the message to the log file
+    	log_message(ss_ip, ss_port, "Received from SS:", buffer);
     // memset(buffer, 0 , sizeof(buffer));
     memcpy(ip_out, buffer, 16);
     memcpy(nm_port_out, buffer + 16, sizeof(int));
     memcpy(client_port_out, buffer + 16 + sizeof(int), sizeof(int));
     ip_out[15] = '\0';
     send(sock, buffer, sizeof(buffer), 0);
+    log_message(ss_ip, ss_port, "Sent to SS:", buffer);
+
     *root_out = receiveNodeChain(sock);
     if (*root_out == NULL)
         return -1;
@@ -714,12 +829,15 @@ void *storageServerAcceptor(void *arg)
         }
 
         printf("New storage server connected.\n");
+        log_message(NULL,0,"SS", "New Storage Server Connected!");
 
         // Handle the new storage server connection in a separate thread
         StorageServer *server = handleNewStorageServer(storage_sock, server_table);
         if (!server)
         {
             printf("Failed to handle new storage server connection.\n");
+            log_message(NULL,0,"SS", "Failed to handle new storage server connection.");
+
             close(storage_sock);
             continue;
         }
@@ -729,6 +847,8 @@ void *storageServerAcceptor(void *arg)
         if (pthread_create(&server_thread, NULL, storageServerHandler, server) != 0)
         {
             perror("Failed to create storage server handler thread");
+            log_message(NULL,0,"SS", "Failed to create storage server handler thread");
+
             pthread_mutex_lock(&server->lock);
             server->active = false;
             pthread_mutex_unlock(&server->lock);
@@ -740,6 +860,7 @@ void *storageServerAcceptor(void *arg)
         pthread_detach(server_thread);
 
         printf("Storage server successfully registered:\n");
+        
         printf("IP: %s\n", server->ip);
         printf("Naming Port: %d\n", server->nm_port);
         printf("Client Port: %d\n", server->client_port);
@@ -748,6 +869,18 @@ void *storageServerAcceptor(void *arg)
             printf("Root directory: %s\n", server->root->name);
         }
         printf("Total storage servers connected: %d\n", server_table->count);
+        char log_buf[512];  // Buffer to store the formatted log message
+
+        // Format the message and store it in the log_message buffer
+        snprintf(log_buf, sizeof(log_buf), 
+                "Storage server successfully registered:\n"
+                "IP: %s\n"
+                "Naming Port: %d\n"
+                "Client Port: %d\n"
+                "Root directory: %s\n"
+                "Total storage servers connected: %d\n",
+                server->ip, server->nm_port, server->client_port, (server->root != NULL) ? server->root->name : "No root directory", server_table->count);
+        log_message(NULL, 0 , "SS", log_buf);
 
         if(server_table->count >= 3)
         {
@@ -773,6 +906,8 @@ int main()
     if ((storage_server_fd = socket(AF_INET, SOCK_STREAM, 0)) == 0)
     {
         perror("Storage socket creation failed");
+        log_message(NULL, 0 , "SS", "Storage socket creation failed");
+
         exit(EXIT_FAILURE);
     }
 
@@ -780,6 +915,8 @@ int main()
                    &opt, sizeof(opt)))
     {
         perror("Set socket options failed");
+        log_message(NULL, 0 , "SS", "Set socket options failed");
+        
         exit(EXIT_FAILURE);
     }
 
@@ -791,12 +928,16 @@ int main()
              sizeof(storage_addr)) < 0)
     {
         perror("Storage bind failed");
+        log_message(NULL, 0 , "SS", "Storage bind failed");
+
         exit(EXIT_FAILURE);
     }
 
     if (listen(storage_server_fd, 10) < 0)
     {
         perror("Storage listen failed");
+        log_message(NULL, 0 , "SS", "Storage listen failed");
+
         exit(EXIT_FAILURE);
     }
 
@@ -810,6 +951,8 @@ int main()
     if (pthread_create(&storage_acceptor_thread, NULL, storageServerAcceptor, args) != 0)
     {
         perror("Failed to create storage server acceptor thread");
+        log_message(NULL, 0 , "SS", "Failed to create storage server acceptor thread");
+
         free(args);
         close(storage_server_fd);
         return -1;
@@ -821,19 +964,27 @@ int main()
     if (pthread_create(&ackListenerThread, NULL, ackListener, NULL) != 0)
     {
         perror("Failed to create acknowledgment listener thread");
+        log_message(NULL, 0 , "SS", "Failed to create acknowledgment listener thread");
+        
         exit(EXIT_FAILURE);
     }
 
     printf("Acknowledgment listener thread started.\n");
+        log_message(NULL, 0 , "SS", "Acknowledgment listener thread started.");
+    
 
     // Detach the thread to allow independent execution
     pthread_detach(ackListenerThread);
 
     printf("Storage server acceptor started on port %d\n", STORAGE_PORT);
+        log_message(NULL, 0 , "SS", "Storage server acceptor started on STORAGE_PORT");
+
 
     if ((naming_server_fd = socket(AF_INET, SOCK_STREAM, 0)) == 0)
     {
         perror("Naming socket creation failed");
+        log_message(NULL, 0 , "NM","Naming socket creation failed");
+
         exit(EXIT_FAILURE);
     }
 
@@ -841,6 +992,8 @@ int main()
                    &opt, sizeof(opt)))
     {
         perror("Set naming socket options failed");
+        log_message(NULL, 0 , "NM","Set naming socket options failed");
+
         exit(EXIT_FAILURE);
     }
 
@@ -851,16 +1004,21 @@ int main()
     if (bind(naming_server_fd, (struct sockaddr *)&naming_addr, sizeof(naming_addr)) < 0)
     {
         perror("Naming bind failed");
+        log_message(NULL, 0 , "NM","Naming bind failed");
+
         exit(EXIT_FAILURE);
     }
 
     if (listen(naming_server_fd, MAX_CLIENTS) < 0)
     {
         perror("Naming listen failed");
+        log_message(NULL, 0 , "NM","Naming listen failed");
+        
         exit(EXIT_FAILURE);
     }
 
     printf("Naming server is listening for clients on port %d...\n", NAMING_PORT);
+        log_message(NULL, 0 , "NM","Naming server is listening for clients on NAMING_PORT");
 
     // Handle client connections
     while (1)
