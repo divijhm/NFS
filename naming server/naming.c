@@ -2,36 +2,13 @@
 #include "lru_cache.h"
 
 LRUCache *cache;
-
+AsyncWriteState *writeStateQueue = NULL; // Head of the queue
+pthread_mutex_t queueMutex = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t log_mutex = PTHREAD_MUTEX_INITIALIZER; // Mutex to protect log file access
-
+pthread_t monitorThread;
 // Log file path
 const char *log_file_path = "serverlog.txt";
 
-// void logEvent(const char *level, const char *ip, int port, const char *message)
-// {
-//     FILE *log_file = fopen(LOG_FILE, "a");
-//     if (!log_file)
-//     {
-//         perror("Failed to open log file");
-//         return;
-//     }
-
-//     // Get current timestamp
-//     time_t now = time(NULL);
-//     struct tm *local_time = localtime(&now);
-//     char timestamp[20];
-//     strftime(timestamp, sizeof(timestamp), "%Y-%m-%d %H:%M:%S", local_time);
-
-//     // Use "N/A" if IP is NULL
-//     const char *log_ip = (ip != NULL) ? ip : "N/A";
-
-//     // Write log entry
-//     fprintf(log_file, "[%s] [%s] [IP: %s:%d] %s\n", timestamp, level, log_ip, port, message);
-//     printf("[%s] [%s] [IP: %s:%d] %s\n", timestamp, level, log_ip, port, message); // Optional console output
-
-//     fclose(log_file);
-// }
 StorageServerTable *createStorageServerTable()
 {
     StorageServerTable *table = (StorageServerTable *)malloc(sizeof(StorageServerTable));
@@ -998,6 +975,13 @@ int main()
 
     // Detach the acceptor thread
     pthread_detach(storage_acceptor_thread);
+
+    if (pthread_create(&monitorThread, NULL, monitorWriteStates, NULL) != 0)
+    {
+        perror("Failed to create monitor thread");
+        exit(EXIT_FAILURE);
+    }
+    pthread_detach(monitorThread);
 
     if (pthread_create(&ackListenerThread, NULL, ackListener, NULL) != 0)
     {

@@ -120,32 +120,37 @@ pthread_t ack_thread;
 
 void *ackReceiver(void *arg)
 {
-    int new_sock;
-    struct sockaddr_in client_addr;
-    socklen_t addr_len = sizeof(client_addr);
-    char buffer[1024];
+    while (1)
+    {
+        int new_sock;
+        struct sockaddr_in client_addr;
+        socklen_t addr_len = sizeof(client_addr);
+        char buffer[1024];
 
-    // Accept the incoming connection from the naming server
-    new_sock = accept(ack_socket, (struct sockaddr *)&client_addr, &addr_len);
-    if (new_sock < 0)
-    {
-        perror("Failed to accept ACK connection");
-        return NULL;
-    }
-    memset(buffer, 0 , sizeof(buffer));
-    // Receive the acknowledgment message
-    ssize_t recv_size = recv(new_sock, buffer, sizeof(buffer) - 1, 0);
-    if (recv_size > 0)
-    {
-        buffer[recv_size] = '\0'; // Null-terminate the received message
-        printf("Received ACK: %s\n", buffer);
-    }
-    else
-    {
-        perror("Failed to receive acknowledgment");
+        // Accept the incoming connection from the naming server
+        new_sock = accept(ack_socket, (struct sockaddr *)&client_addr, &addr_len);
+        if (new_sock < 0)
+        {
+            perror("Failed to accept ACK connection");
+            continue;
+        }
+
+        memset(buffer, 0, sizeof(buffer));
+        // Receive the acknowledgment message
+        ssize_t recv_size = recv(new_sock, buffer, sizeof(buffer) - 1, 0);
+        if (recv_size > 0)
+        {
+            buffer[recv_size] = '\0'; // Null-terminate the received message
+            printf("Received ACK: %s\n", buffer);
+        }
+        else
+        {
+            perror("Failed to receive acknowledgment");
+        }
+
+        close(new_sock); // Close the socket after handling the ACK
     }
 
-    close(new_sock);
     return NULL;
 }
 
@@ -191,61 +196,6 @@ void handleRead(int sock, const char *command)
     }
 }
 
-// void handleWrite(int sock, const char *command)
-// {
-//     char buffer[MAX_BUFFER_SIZE];
-//     char filepath[256];
-//     FILE *file;
-
-//     // Extract filepath from command
-//     sscanf(command, "WRITE %s", filepath);
-
-//     // Open local file
-//     file = fopen(filepath, "rb");
-//     if (!file)
-//     {
-//         printf("Error: Cannot open local file %s\n", filepath);
-//         return;
-//     }
-
-//     // Get file size
-//     fseek(file, 0, SEEK_END);
-//     long fileSize = ftell(file);
-//     fseek(file, 0, SEEK_SET);
-
-//     // Send command to server
-//     send(sock, command, strlen(command), 0);
-
-//     // Send file size
-//     snprintf(buffer, sizeof(buffer), "FILE_SIZE:%ld", fileSize);
-//     send(sock, buffer, strlen(buffer), 0);
-
-//     // Wait for server acknowledgment
-//     recv(sock, buffer, sizeof(buffer), 0);
-//     if (strcmp(buffer, "READY_TO_RECEIVE\n") != 0)
-//     {
-//         printf("Error: Server not ready to receive\n");
-//         fclose(file);
-//         return;
-//     }
-
-//     // Send file content in chunks
-//     size_t bytes_read;
-//     while ((bytes_read = fread(buffer, 1, sizeof(buffer), file)) > 0)
-//     {
-//         if (send(sock, buffer, bytes_read, 0) != bytes_read)
-//         {
-//             printf("Error sending file data\n");
-//             break;
-//         }
-//     }
-
-//     fclose(file);
-
-//     // Receive confirmation
-//     recv(sock, buffer, sizeof(buffer), 0);
-//     printf("%s", buffer);
-// }
 
 void handleWrite(int sock, const char *command)
 {

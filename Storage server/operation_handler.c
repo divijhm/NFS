@@ -98,7 +98,7 @@ int min(int a, int b)
     return b;
 }
 
-void sendAckToNamingServer(const char *message, int clientId, const char *fileName, const char *clientIP, int clientPort)
+void sendAckToNamingServer(const char *status, const char *message, int clientId, const char *fileName, const char *clientIP, int clientPort)
 {
     int ack_socket;
     struct sockaddr_in naming_server_addr;
@@ -136,11 +136,10 @@ void sendAckToNamingServer(const char *message, int clientId, const char *fileNa
     // Prepare the acknowledgment message
     char ack_message[512];
     snprintf(ack_message, sizeof(ack_message),
-             "Acknowledgment from Storage Server:\n"
+             "%s Message from Storage Server:\n"
              "Client ID: %d\nClient IP: %s\nClient Port: %d\n"
              "File: %s\nMessage: %s\n",
-             clientId, clientIP, clientPort, fileName, message);
-
+             status, clientId, clientIP, clientPort, fileName, message);
     // Send the acknowledgment message
     if (send(ack_socket, ack_message, strlen(ack_message), 0) < 0)
     {
@@ -175,6 +174,7 @@ void *flushAsyncWrites()
             asyncWriteQueue = asyncWriteQueue->next;
 
             pthread_mutex_unlock(&queueMutex);
+            sendAckToNamingServer("Start", "Write operation started for file", task->clientId, task->targetNode->name, task->clientIP, task->clientPort);
 
             // Simulate writing to persistent storage
             FILE *file = fopen(task->targetNode->dataLocation, "a");
@@ -183,7 +183,7 @@ void *flushAsyncWrites()
                 fwrite(task->data, 1, task->size, file);
                 fclose(file);
                 printf("Async write completed for file: %s\n", task->targetNode->name);
-                sendAckToNamingServer("Write operation completed successfully for file", task->clientId, task->targetNode->name, task->clientIP, task->clientPort);
+                sendAckToNamingServer("End", "Write operation completed successfully for file", task->clientId, task->targetNode->name, task->clientIP, task->clientPort);
             }
             else
             {
@@ -405,7 +405,7 @@ void processCommand_user(Node *root, char *input, int client_socket)
                      strlen(" \033[1;31mERROR 46:\033[0m \033[38;5;214mInvalid file size format!\033[0m\n\0"), 0);
                 return;
             }
-            if (fileSize >= 1000) // condition that will check whether asynchornous write should happen or not
+            if (fileSize >= 10) // condition that will check whether asynchornous write should happen or not
             {
                 is_sync = 0;
             }
@@ -752,7 +752,7 @@ void processCommand_namingServer(Node *root, char *input, int client_socket)
             memset(response, 0, sizeof(response));
             printf("hillo\n");
             fflush(stdout);
-            snprintf(response, sizeof(response), "%s\n", "CREATE DONE");
+            snprintf(response, sizeof(response), "CREATE DONE");
             if (send(client_socket, response, strlen(response), 0) < 0)
             {
                 perror("hajnckm");

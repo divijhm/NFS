@@ -115,6 +115,22 @@ typedef struct StorageServerList
     struct StorageServerList *next;
 } StorageServerList;
 
+typedef struct AsyncWriteState
+{
+    char fileName[256];
+    int clientId;
+    char clientIP[INET_ADDRSTRLEN];
+    int clientPort;
+    char status[10];  // "STARTED" or "COMPLETED"
+    time_t timestamp; // To track when the message was received
+    struct AsyncWriteState *next;
+} AsyncWriteState;
+
+extern AsyncWriteState *writeStateQueue; // Head of the queue
+extern pthread_mutex_t queueMutex;
+
+void updateWriteStateQueue(const char *status, const char *fileName, int clientId, const char *clientIP, int clientPort);
+void *monitorWriteStates(void *arg);
 unsigned int hash(const char *str);
 NodeTable *createNodeTable();
 Node *createNode(const char *name, NodeType type, Permissions perms, const char *dataLocation);
