@@ -39384,3 +39384,8 @@ Root directory: /home/mehulagarwal/Documents/sem3/trial
 Total storage servers connected: 1
 
 [2024-11-19 22:22:16] 127.0.0.1:8080 SS Storage Server Disconnected.
+[2024-11-20 01:23:58] Acknowledgment listener thread started.
+[2024-11-20 01:24:46] Acknowledgment listener thread started.
+[2024-11-20 01:25:21] Acknowledgment listener thread started.
+[2024-11-20 01:25:32] Acknowledgment listener thread started.
+[2024-11-20 01:30:56] Acknowledgment listener thread started.

@@ -9,6 +9,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <time.h>
+#include <ifaddrs.h>
 #include <linux/limits.h>
 #include <sys/socket.h>
 #include <netinet/in.h>

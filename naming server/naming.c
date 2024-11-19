@@ -907,6 +907,37 @@ void *storageServerAcceptor(void *arg)
     return NULL;
 }
 
+void get_local_ip(char *ip_buffer, size_t buffer_size)
+{
+    struct ifaddrs *ifaddr, *ifa;
+    int family;
+
+    if (getifaddrs(&ifaddr) == -1)
+    {
+        perror("getifaddrs");
+        exit(EXIT_FAILURE);
+    }
+
+    for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next)
+    {
+        if (ifa->ifa_addr == NULL)
+            continue;
+
+        family = ifa->ifa_addr->sa_family;
+        if (family == AF_INET)
+        { // IPv4 address
+            if (strcmp(ifa->ifa_name, "lo") != 0)
+            { // Exclude loopback interface
+                inet_ntop(AF_INET, &((struct sockaddr_in *)ifa->ifa_addr)->sin_addr, ip_buffer, buffer_size);
+                freeifaddrs(ifaddr);
+                return;
+            }
+        }
+    }
+    freeifaddrs(ifaddr);
+    strncpy(ip_buffer, "Unknown", buffer_size);
+}
+
 pthread_t ackListenerThread;
 
 int main()
@@ -922,16 +953,13 @@ int main()
     {
         perror("Storage socket creation failed");
         log_message(NULL, 0, "SS", "Storage socket creation failed");
-
         exit(EXIT_FAILURE);
     }
 
-    if (setsockopt(storage_server_fd, SOL_SOCKET, SO_REUSEADDR | SO_REUSEPORT,
-                   &opt, sizeof(opt)))
+    if (setsockopt(storage_server_fd, SOL_SOCKET, SO_REUSEADDR | SO_REUSEPORT, &opt, sizeof(opt)))
     {
         perror("Set socket options failed");
         log_message(NULL, 0, "SS", "Set socket options failed");
-
         exit(EXIT_FAILURE);
     }
 
@@ -939,12 +967,18 @@ int main()
     storage_addr.sin_addr.s_addr = INADDR_ANY;
     storage_addr.sin_port = 0;
 
-    if (bind(storage_server_fd, (struct sockaddr *)&storage_addr,
-             sizeof(storage_addr)) < 0)
+    if (bind(storage_server_fd, (struct sockaddr *)&storage_addr, sizeof(storage_addr)) < 0)
     {
         perror("Storage bind failed");
         log_message(NULL, 0, "SS", "Storage bind failed");
+        exit(EXIT_FAILURE);
+    }
 
+    socklen_t addr_len = sizeof(storage_addr);
+    if (getsockname(storage_server_fd, (struct sockaddr *)&storage_addr, &addr_len) < 0)
+    {
+        perror("Getsockname for storage server failed");
+        log_message(NULL, 0, "SS", "Getsockname for storage server failed");
         exit(EXIT_FAILURE);
     }
 
@@ -952,7 +986,6 @@ int main()
     {
         perror("Storage listen failed");
         log_message(NULL, 0, "SS", "Storage listen failed");
-
         exit(EXIT_FAILURE);
     }
 
@@ -1004,16 +1037,13 @@ int main()
     {
         perror("Naming socket creation failed");
         log_message(NULL, 0, "NM", "Naming socket creation failed");
-
         exit(EXIT_FAILURE);
     }
 
-    if (setsockopt(naming_server_fd, SOL_SOCKET, SO_REUSEADDR | SO_REUSEPORT,
-                   &opt, sizeof(opt)))
+    if (setsockopt(naming_server_fd, SOL_SOCKET, SO_REUSEADDR | SO_REUSEPORT, &opt, sizeof(opt)))
     {
         perror("Set naming socket options failed");
         log_message(NULL, 0, "NM", "Set naming socket options failed");
-
         exit(EXIT_FAILURE);
     }
 
@@ -1025,7 +1055,14 @@ int main()
     {
         perror("Naming bind failed");
         log_message(NULL, 0, "NM", "Naming bind failed");
+        exit(EXIT_FAILURE);
+    }
 
+    addr_len = sizeof(naming_addr);
+    if (getsockname(naming_server_fd, (struct sockaddr *)&naming_addr, &addr_len) < 0)
+    {
+        perror("Getsockname for naming server failed");
+        log_message(NULL, 0, "NM", "Getsockname for naming server failed");
         exit(EXIT_FAILURE);
     }
 
@@ -1033,18 +1070,14 @@ int main()
     {
         perror("Naming listen failed");
         log_message(NULL, 0, "NM", "Naming listen failed");
-
         exit(EXIT_FAILURE);
     }
-    char ip_buffer[100];
-    inet_ntop(AF_INET, &(storage_addr.sin_addr), ip_buffer, INET_ADDRSTRLEN);
+    char ip_buffer[INET_ADDRSTRLEN];
+    get_local_ip(ip_buffer, sizeof(ip_buffer));
     int Storage_port = ntohs(storage_addr.sin_port);
+    // inet_ntop(AF_INET, &(naming_addr.sin_addr), ip_buffer, INET_ADDRSTRLEN);
     int naming_port=ntohs(naming_addr.sin_port);
     printf("IP: %s \nStorage_port :%d\nnaming_port :%d\n",ip_buffer,Storage_port,naming_port);
-    // printf("Naming server is listening for clients on port %d...\n", NAMING_PORT);
-    // log_message(NULL, 0, "NM", "Naming server is listening for clients on NAMING_PORT");
-
-    // Handle client connections
     while (1)
     {
         socklen_t storage_addrlen = sizeof(naming_addr);
