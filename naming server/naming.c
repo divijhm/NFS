@@ -137,6 +137,36 @@ StorageServer *findStorageServerByPath(StorageServerTable *table, const char *pa
 
     return NULL;
 }
+
+StorageServer *findStorageServerByPath2(StorageServerTable *table, const char *path)
+{
+    // No need for path copy and tokenization since searchPath handles that
+    for (int i = 0; i < TABLE_SIZE; i++)
+    {
+        pthread_mutex_lock(&table->locks[i]);
+        StorageServer *server = table->table[i];
+
+        while (server)
+        {
+            if (!server->active)
+            {
+                // Use searchPath to check if this server has the path
+
+                if (strcmp(server->root->name, path) == 0)
+                {
+                    // We found the path in this server
+                    pthread_mutex_unlock(&table->locks[i]);
+                    return server;
+                }
+            }
+            server = server->next;
+        }
+        pthread_mutex_unlock(&table->locks[i]);
+    }
+
+    return NULL;
+}
+
 // Handle new storage server connection
 StorageServer *handleNewStorageServer(int socket, StorageServerTable *table)
 {
@@ -144,15 +174,52 @@ StorageServer *handleNewStorageServer(int socket, StorageServerTable *table)
     server->socket = socket;
     server->active = true;
     pthread_mutex_init(&server->lock, NULL);
-    table->count++;
-    server->id=table->count;
+    
     // Receive server information
     if (receiveServerInfo(socket, server->ip, &server->nm_port, &server->client_port, &server->root) != 0)
     {
         free(server);
         return NULL;
     }
+    StorageServer *existing_server = findStorageServerByPath2(table, server->root->name);
+    if (existing_server)
+    {
+        server->id=existing_server->id;
+        unsigned int index = hashStorageServer(existing_server->ip, existing_server->nm_port);
+        pthread_mutex_lock(&table->locks[index]);
+        //add or correct it if already exist then dont increase the count just remove the older one and add new one
+        StorageServer *prev = NULL;
+        StorageServer *current = table->table[index];
+        while (current)
+        {
+            if (current == existing_server)
+            {
+                if (prev)
+                    prev->next = current->next;
+                else
+                    table->table[index] = current->next;
 
+                // Free the existing server resources
+                close(existing_server->socket);
+                pthread_mutex_destroy(&existing_server->lock);
+                free(existing_server->root); // Assuming root needs to be freed
+                free(existing_server);
+
+                break;
+            }
+            prev = current;
+            current = current->next;
+        }
+        pthread_mutex_unlock(&table->locks[index]);
+        unsigned int index2 = hashStorageServer(server->ip, server->nm_port);
+        pthread_mutex_lock(&table->locks[index2]);
+        server->next = table->table[index2];
+        table->table[index2] = server;
+        pthread_mutex_unlock(&table->locks[index2]);
+        return server;
+    }
+    table->count++;
+    server->id = table->count;
     addStorageServer(table, server);
     return server;
 }
@@ -248,7 +315,7 @@ void *clientHandler(void *arg)
         if (strcmp(command, "READ") == 0 || strcmp(command, "WRITE") == 0 || strcmp(command, "META") == 0 || strcmp(command, "STREAM") == 0)
         {
             StorageServer *server = findStorageServerByPath(table, path);
-            if (!server)
+            if (!server || server->active != 1)
             {
                 const char *error = " \033[1;31mERROR: 404\033[0m \033[38;5;214mPath not found!\n\0\033[0m";
                 send(client_socket, error, strlen(error), 0);
@@ -276,7 +343,7 @@ void *clientHandler(void *arg)
             }
             pthread_mutex_unlock(&server->lock);
         }
-        else if (sscanf(buffer, "LIST %s", path) == 1 || strcmp(buffer, "LIST") == 0)
+        else if (sscanf(buffer, "LIST %s", path) == 1 || strncmp(buffer, "LIST", 4) == 0)
         {
             char response[100001];
             int response_offset = 0;
@@ -396,21 +463,21 @@ void *clientHandler(void *arg)
                         int flag = 0;
                         while (server)
                         {
-                            if (server && server->id==ss_num)
+                            if (server && server->id == ss_num)
                             {
                                 // ss_num--;
-                                flag=1;
+                                flag = 1;
                                 break;
                             }
-                            server=server->next;
+                            server = server->next;
                         }
                         pthread_mutex_unlock(&table->locks[i]);
-                        if(flag)
-                        break;
+                        if (flag)
+                            break;
                     }
                     if (server != NULL)
                     {
-                        printf("hii\n");
+                        // printf("hii\n");
                         pthread_mutex_lock(&server->lock);
                         if (server->active)
                         {
@@ -420,18 +487,18 @@ void *clientHandler(void *arg)
                             // send(server->socket,buffer,strlen(buffer),0);
                             log_message(server->ip, server->nm_port, "Sent to SS:", buffer);
                             memset(respond, 0, sizeof(respond));
-                            printf("hyubnj\n");
+                            // printf("hyubnj\n");
                             // usleep(10000);
-                            if(recv(server->socket, respond, sizeof(respond), 0)<0)
+                            if (recv(server->socket, respond, sizeof(respond), 0) < 0)
                             {
                                 perror("receive ns");
                             }
-                            printf(" hjbhjbj\n");
+                            // printf(" hjbhjbj\n");
                             log_message(server->ip, server->nm_port, "Received from SS:", respond);
                             fflush(stdout);
                             if (strncmp(respond, "CREATE DONE", 11) == 0)
                             {
-                                printf("yeahhh\n");
+                                // printf("yeahhh\n");
                                 char *lastSlash = strrchr(path, '/');
                                 if (!lastSlash)
                                 {
@@ -463,10 +530,10 @@ void *clientHandler(void *arg)
                                 newNode->parent = parentDir;
                                 insertNode(parentDir->children, newNode);
                             }
-                            printf("bhbbh\n");
+                            // printf("bhbbh\n");
                             fflush(stdout);
                             send(client_socket, respond, strlen(respond), 0);
-                            printf("bhbbsgfsgh\n");
+                            // printf("bhbbsgfsgh\n");
                             fflush(stdout);
                             log_message(client_ip, client_port, "Sent to Client:", respond);
                         }

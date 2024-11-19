@@ -752,7 +752,7 @@ void processCommand_namingServer(Node *root, char *input, int client_socket)
             memset(response, 0, sizeof(response));
             printf("hillo\n");
             fflush(stdout);
-            snprintf(response, sizeof(response), "CREATE DONE");
+            snprintf(response, sizeof(response), "%s\n", "CREATE DONE");
             if (send(client_socket, response, strlen(response), 0) < 0)
             {
                 perror("hajnckm");
