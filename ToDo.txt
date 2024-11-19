@@ -2,10 +2,13 @@
 - If a file is deleted, it shoud be removed from the hash table as well
 
 
-- implement read write restriction
+- implement error in read write restriction
+-segfault handling
 
 5. implement for asynch. as well
 
+
+- look at client_port in my backup server code
 
 
 files to check: storage/opern.c, operhandler.c and storage/header.h 

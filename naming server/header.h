@@ -173,4 +173,5 @@ void logEvent(const char *level, const char *ip, int port, const char *message);
 void backup_data(StorageServerTable *server_table);
 int take_backup(StorageServerTable *server_table, StorageServer *server, StorageServer *destination);
 
+StorageServer *findStorageServerById(StorageServerTable *table, int id);
 #endif

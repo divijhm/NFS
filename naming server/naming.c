@@ -1,9 +1,7 @@
 #include "header.h"
 #include "lru_cache.h"
 
-
 LRUCache* cache;
-
 
 void logEvent(const char *level, const char *ip, int port, const char *message)
 {
@@ -154,6 +152,35 @@ StorageServer *handleNewStorageServer(int socket, StorageServerTable *table)
     }
 
     addStorageServer(table, server);
+
+    // Set up backup servers and organize content
+    if (server->id > 2)
+    {
+        int backup1_id = (server->id - 1) % table->count;
+        int backup2_id = (server->id - 2) % table->count;
+
+        StorageServer *backup1 = findStorageServerById(table, backup1_id);
+        StorageServer *backup2 = findStorageServerById(table, backup2_id);
+
+        if (backup1 && backup1->active)
+        {
+            server->ss_backup_1 = backup1;
+            take_backup(table, server, backup1);
+        }
+
+        if (backup2 && backup2->active)
+        {
+            server->ss_backup_2 = backup2;
+            take_backup(table, server, backup2);
+        }
+
+        // Organize content
+        char content_path[1024];
+        snprintf(content_path, sizeof(content_path), "/content_%d", server->id);
+        Node *content_node = createNode(content_path, DIRECTORY_NODE, READ | WRITE, content_path);
+        insertNode(server->root->children, content_node);
+    }
+
     return server;
 }
 
@@ -230,7 +257,7 @@ void *clientHandler(void *arg)
         if (strcmp(command, "READ") == 0 || strcmp(command, "WRITE") == 0 || strcmp(command, "META") == 0 || strcmp(command, "STREAM") == 0)
         {
             StorageServer *server = findStorageServerByPath(table, path);
-            printf("%s\n", server->root->name);
+            // printf("%s\n", server->root->name);
             if (!server)
             {
                 const char *error = "Path not found in any storage server ";
@@ -358,15 +385,23 @@ void *clientHandler(void *arg)
                 {
                     printf("%d \n", ss_num);
                     StorageServer *server;
-                    for (int i = 0; i < TABLE_SIZE && ss_num != 0; i++)
+                    for (int i = 0; i < TABLE_SIZE; i++)
                     {
                         pthread_mutex_lock(&table->locks[i]);
                         server = table->table[i];
-                        if (server)
+                        int flag=0;
+                        while(server)
                         {
-                            ss_num--;
+                            if (server !=NULL && server->id==ss_num)
+                            {
+                                flag=1;
+                                break;
+                            }
+                            server=server->next;
                         }
                         pthread_mutex_unlock(&table->locks[i]);
+                        if(flag)
+                        break;
                     }
                     if (server != NULL)
                     {
@@ -724,8 +759,6 @@ void *storageServerAcceptor(void *arg)
 }
 
 pthread_t ackListenerThread;    
-
-
 
 int main()
 {

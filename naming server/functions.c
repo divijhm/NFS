@@ -638,3 +638,24 @@ int take_backup(StorageServerTable *server_table, StorageServer *server, Storage
         }
     }
 }
+
+
+StorageServer *findStorageServerById(StorageServerTable *table, int id)
+{
+    for (int i = 0; i < TABLE_SIZE; i++)
+    {
+        pthread_mutex_lock(&table->locks[i]);
+        StorageServer *server = table->table[i];
+        while (server)
+        {
+            if (server->id == id)
+            {
+                pthread_mutex_unlock(&table->locks[i]);
+                return server;
+            }
+            server = server->next;
+        }
+        pthread_mutex_unlock(&table->locks[i]);
+    }
+    return NULL;
+}

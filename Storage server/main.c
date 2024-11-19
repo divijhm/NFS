@@ -1,3 +1,9 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+#include <pthread.h>
 #include "header.h"
 #define PORT 8080
 
@@ -182,7 +188,7 @@ void *namingServerHandler(void *arg)
             struct sockaddr_in naming_serv_addr;
             naming_server_sock = socket(AF_INET, SOCK_STREAM, 0);
             naming_serv_addr.sin_family = AF_INET;
-            naming_serv_addr.sin_port = htons(8080);
+            naming_serv_addr.sin_port = htons(PORT);
             inet_pton(AF_INET, "127.0.0.1", &naming_serv_addr.sin_addr);
 
             while (connect(naming_server_sock, (struct sockaddr *)&naming_serv_addr,
@@ -230,6 +236,7 @@ void *periodicFlush(void *arg)
     }
     return NULL;
 }
+
 pthread_t flushThread;
 
 // Add this to your cleanup code
@@ -254,21 +261,21 @@ void cleanupAsyncWriter()
 // Main function
 int main()
 {
-    Node *root = createNode("/home", DIRECTORY_NODE, READ | WRITE | EXECUTE, "/home");
-    traverseAndAdd(root, "/home");
+    Node *root = createNode("/home/server3", DIRECTORY_NODE, READ | WRITE | EXECUTE, "/home/server3");
+    traverseAndAdd(root, "/home/server3");
 
-    // Change lock types for specific test files
-    Node *read_test = searchPath(root, "/testFile/read_test.txt");
-    if (read_test)
-    {
-        read_test->lock_type = 1; // Set read lock
-    }
+    // // Change lock types for specific test files
+    // Node *read_test = searchPath(root, "/testFile/read_test.txt");
+    // if (read_test)
+    // {
+    //     read_test->lock_type = 1; // Set read lock
+    // }
 
-    Node *write_test = searchPath(root, "/testFile/write_test.txt");
-    if (write_test)
-    {
-        write_test->lock_type = 2; // Set write lock
-    }
+    // Node *write_test = searchPath(root, "/testFile/write_test.txt");
+    // if (write_test)
+    // {
+    //     write_test->lock_type = 2; // Set write lock
+    // }
 
     // printFileSystemTree(root, 10);
     int naming_server_sock;
