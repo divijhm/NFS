@@ -375,7 +375,7 @@ void copy_files_to_peer(const char *source_path, const char *dest_path, const ch
         else
         {
             // printf("fail\n");
-            send(naming_socket, "DIRECTRIX COPY FAILED", strlen("DIRECTRIX COPY FAILED"), 0);
+            send(naming_socket, " \033[1;31mERROR 45:\033[0m \033[38;5;214mDirectory copy failed!\033[0m\n\0", strlen(" \033[1;31mERROR 45:\033[0m \033[38;5;214mDirectory copy failed!\033[0m\n\0"), 0);
         }
     }
 

@@ -175,7 +175,9 @@ void handleRead(int sock, const char *command)
     }
     else
     {
-        printf("Error: %s", buffer);
+        printf("%s", buffer+1);
+        printf("\033[0m");
+
     }
 }
 
@@ -270,7 +272,9 @@ void handleWrite(int sock, const char *command)
         {
             if (ferror(stdin))
             {
-                printf("Error reading input\n");
+                printf(" \033[1;31mERROR: 34\033[0m \033[38;5;214mUnable to Read input\033[0m\n\0");
+        printf("\033[0m");
+
                 return;
             }
             break; // EOF reached
@@ -317,7 +321,10 @@ void handleWrite(int sock, const char *command)
 
     if (strcmp(buffer, "READY_TO_RECEIVE\n") != 0)
     {
-        printf("Error: Server not ready to receive\n");
+        printf("%s", buffer+1);
+        printf("\033[0m");
+        memset(buffer,0, strlen(buffer));
+        memset(content,0,strlen(content));
         return;
     }
 
@@ -434,7 +441,9 @@ void handleStream(int sock, const char *command)
     }
     else
     {
-        printf("Error: %s", buffer);
+        printf("%s", buffer+1);
+        printf("\033[0m");
+
     }
 
     close(pipe_fd[1]);
@@ -454,8 +463,11 @@ struct ServerInfo connect_naming_server(int sock, char *command)
     recv(sock, buffer, sizeof(buffer), 0);
 
     // Check if path not found
-    if (strcmp(buffer, "Path not found in any storage server") == 0)
+    if (buffer[0] == ' ')
     {
+        printf("%s", buffer+1);
+        printf("\033[0m");
+        fflush(stdout);
         return server; // Return with null port (0)
     }
 
@@ -513,7 +525,6 @@ int main()
             struct ServerInfo storage_server = connect_naming_server(naming_sock, command);
             if (storage_server.port == 0)
             {
-                printf("Path not found in any storage server\n");
                 continue;
             }
             int storage_sock = connectToServer(storage_server.ip, storage_server.port);
@@ -529,7 +540,6 @@ int main()
             struct ServerInfo storage_server = connect_naming_server(naming_sock, command);
             if (storage_server.port == 0)
             {
-                printf("Path not found in any storage server\n");
                 continue;
             }
             int storage_sock = connectToServer(storage_server.ip, storage_server.port);
@@ -545,7 +555,6 @@ int main()
             struct ServerInfo storage_server = connect_naming_server(naming_sock, command);
             if (storage_server.port == 0)
             {
-                printf("Path not found in any storage server\n");
                 continue;
             }
             int storage_sock = connectToServer(storage_server.ip, storage_server.port);
@@ -561,7 +570,6 @@ int main()
             struct ServerInfo storage_server = connect_naming_server(naming_sock, command);
             if (storage_server.port == 0)
             {
-                printf("Path not found in any storage server\n");
                 continue;
             }
             int storage_sock = connectToServer(storage_server.ip, storage_server.port);
@@ -619,7 +627,12 @@ int main()
         }
         else
         {
-            printf("Invalid command. Type HELP for available commands.\n");
+            // printf("Invalid command. Type HELP for available commands.\n");
+            char respond[100001];
+            send(naming_sock, command, strlen(command), 0);
+            memset(respond,0, sizeof(respond));
+            recv(naming_sock, respond, sizeof(respond), 0);
+            printf("%s\n", respond);
         }
     }
 

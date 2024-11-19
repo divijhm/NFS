@@ -5,13 +5,30 @@ Node *receiveNodeChain(int sock)
     Node *head = NULL;
     Node *current = NULL;
 
+    	struct sockaddr_in addr;
+    	socklen_t addr_len = sizeof(addr);
+    
+	// Now, let's log the action (get client's IP and port)
+    	if (getpeername(sock, (struct sockaddr *)&addr, &addr_len) == -1) {
+        perror("getpeername failed");
+        return NULL;
+    	}
+
+    	// Extract the client IP address and port
+    	char t_ip[INET_ADDRSTRLEN];
+    	int t_port;
+    	get_ip_and_port(&addr, t_ip, &t_port);
+
     while (1)
     {
         // Check for end of chain
         int marker;
         if (recv(sock, &marker, sizeof(int), 0) <= 0)
             return NULL;
+        log_message(t_ip, t_port, "Receiving Node Chain:", "Received Marker");
         send(sock, "OK", 2, 0);
+        log_message(t_ip, t_port, "Receiving Node Chain:", "Sent OK");
+
         if (marker == -1)
             break; // End of chain
 
@@ -19,7 +36,11 @@ Node *receiveNodeChain(int sock)
         int name_len;
         if (recv(sock, &name_len, sizeof(int), 0) <= 0)
             return NULL;
+        log_message(t_ip, t_port, "Receiving Node Chain:", "Received name_len");
+
         send(sock, "OK", 2, 0);
+        log_message(t_ip, t_port, "Receiving Node Chain:", "Sent OK");
+
 
         char *name = malloc(name_len);
         if (recv(sock, name, name_len, 0) <= 0)
@@ -27,7 +48,11 @@ Node *receiveNodeChain(int sock)
             free(name);
             return NULL;
         }
+        log_message(t_ip, t_port, "Receiving Node Chain- Received Name::", name);
+
         send(sock, "OK", 2, 0);
+        log_message(t_ip, t_port, "Receiving Node Chain:", "Sent OK");
+
 
         NodeType type;
         Permissions permissions;
@@ -36,14 +61,22 @@ Node *receiveNodeChain(int sock)
             free(name);
             return NULL;
         }
+        log_message(t_ip, t_port, "Receiving Node Chain:", "Received NodeType");
+
         send(sock, "OK", 2, 0);
+        log_message(t_ip, t_port, "Receiving Node Chain:", "Sent OK");
+
 
         if (recv(sock, &permissions, sizeof(Permissions), 0) <= 0)
         {
             free(name);
             return NULL;
         }
+        log_message(t_ip, t_port, "Receiving Node Chain:", "Received Permissions");
+
         send(sock, "OK", 2, 0);
+        log_message(t_ip, t_port, "Receiving Node Chain:", "Sent OK");
+
 
         int loc_len;
         if (recv(sock, &loc_len, sizeof(int), 0) <= 0)
@@ -51,7 +84,11 @@ Node *receiveNodeChain(int sock)
             free(name);
             return NULL;
         }
+        log_message(t_ip, t_port, "Receiving Node Chain:", "Received loc_len");
+
         send(sock, "OK", 2, 0);
+        log_message(t_ip, t_port, "Receiving Node Chain:", "Sent OK");
+
 
         char *dataLocation = malloc(loc_len);
         if (recv(sock, dataLocation, loc_len, 0) <= 0)
@@ -60,7 +97,11 @@ Node *receiveNodeChain(int sock)
             free(dataLocation);
             return NULL;
         }
+        log_message(t_ip, t_port, "Receiving Node Chain- Received dataLoaction:", dataLocation);
+        
         send(sock, "OK", 2, 0);
+        log_message(t_ip, t_port, "Receiving Node Chain:", "Sent OK");
+
 
         // Create new node
         Node *newNode = createNode(name, type, permissions, dataLocation);
@@ -74,7 +115,11 @@ Node *receiveNodeChain(int sock)
             freeNode(newNode);
             return NULL;
         }
+        log_message(t_ip, t_port, "Receiving Node Chain:", "Received has_children");
+
         send(sock, "OK", 2, 0);
+        log_message(t_ip, t_port, "Receiving Node Chain:", "Sent OK");
+
 
         if (has_children)
         {
@@ -148,18 +193,24 @@ void *ackListener(void *arg)
     }
 
     printf("Naming Server is listening for ACKs on port %d...\n", ACK_PORT);
-
+    log_message(NULL, 0 , "NM", "Naming Server is listening for ACKs on ACK_PORT");
+    
     while (1)
     {
         client_sock = accept(ns_sock, (struct sockaddr *)&client_addr, &addr_len);
         if (client_sock < 0)
         {
             perror("Client accept failed");
+            log_message(NULL, 0, "Client", "Accept Failed");
             continue;
         }
+        char client_ip[INET_ADDRSTRLEN];
+    	int client_port;
+    	get_ip_and_port(&client_addr, client_ip, &client_port);
         memset(buffer, 0 , sizeof(buffer));
         // Receive ACK from the storage server
         ssize_t recv_size = recv(client_sock, buffer, sizeof(buffer) - 1, 0);
+        log_message(client_ip, client_port, "Received ACK from with client IP and port by SS:", buffer);
         if (recv_size > 0)
         {
             buffer[recv_size] = '\0'; // Null-terminate the received string
@@ -183,6 +234,7 @@ void *ackListener(void *arg)
         else
         {
             perror("Failed to receive acknowledgment");
+            log_message(NULL,0, "SS", "Failed To receive ACK");
         }
 
         // Close the client socket after processing
@@ -206,6 +258,7 @@ void forwardAckToClient(const char *clientIP, int clientPort, const char *ack_me
     if (inet_pton(AF_INET, clientIP, &client_addr.sin_addr) <= 0)
     {
         fprintf(stderr, "Invalid client IP address: %s\n", clientIP);
+        log_message(NULL, 0, "Client", "Invalid client IP address");
         return;
     }
 
@@ -231,6 +284,7 @@ void forwardAckToClient(const char *clientIP, int clientPort, const char *ack_me
     }
     else
     {
+        log_message(clientIP, clientPort, "Client - Forwarded ACK to client:", ack_message);
         printf("Acknowledgment forwarded to client %s:%d\n", clientIP, clientPort);
     }
 
@@ -333,6 +387,7 @@ Node *findNode(Node *root, const char *path)
     if (!root || !path || strlen(path) == 0)
     {
         printf("Error: Invalid root or path.\n");
+        log_message(NULL, 0, "FindNode", "Error: Invalid root or path.");
         return NULL;
     }
 
@@ -354,6 +409,8 @@ Node *findNode(Node *root, const char *path)
         if (!childrenTable)
         {
             printf("Error: Path component '%s' not found (no children).\n", token);
+            log_message(NULL, 0, "FindNode", "Error: Path component not found (no children).");
+
             free(pathCopy);
             return NULL;
         }
@@ -379,6 +436,8 @@ Node *findNode(Node *root, const char *path)
         if (!child)
         {
             printf("Error: Path component '%s' not found.\n", token);
+            log_message(NULL, 0, "FindNode", "Error: Path component not found (no children).");
+
             free(pathCopy);
             return NULL;
         }
@@ -517,6 +576,7 @@ void copyDirectoryContents(Node *sourceDir, Node *destDir)
     if (!sourceDir || !destDir || sourceDir->type != DIRECTORY_NODE || destDir->type != DIRECTORY_NODE)
     {
         printf("Error: Invalid source or destination directory\n");
+        
         return;
     }
 
